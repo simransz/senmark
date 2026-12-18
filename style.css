@@ -35,13 +35,13 @@ img{max-width:100%}
 .topbar .sp{width:38px}
 
 /* banners */
-.banners{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.banners::-webkit-scrollbar{display:none}
-.banner{flex:0 0 84%;scroll-snap-align:center;height:112px;border-radius:18px;color:#fff;padding:14px 16px;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;background-size:cover;background-position:center}
+.banners{overflow:hidden;padding:12px 0;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.b-track{display:flex;gap:10px;will-change:transform}
+.banner{flex:0 0 92%;height:168px;border-radius:20px;color:#fff;padding:18px 20px;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;background-size:cover;background-position:center}
 .banner::after{content:"";position:absolute;right:-30px;top:-30px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.14)}
-.banner .b-ic{position:absolute;right:14px;bottom:10px;opacity:.9;z-index:1}
-.banner h3{margin:0 0 3px;font-size:19px;z-index:1;text-shadow:0 1px 3px rgba(0,0,0,.25)}
-.banner p{margin:0;font-size:13px;opacity:.95;z-index:1;text-shadow:0 1px 3px rgba(0,0,0,.25)}
+.banner .b-ic{position:absolute;right:18px;bottom:14px;opacity:.9;z-index:1}
+.banner h3{margin:0 0 4px;font-size:24px;z-index:1;text-shadow:0 1px 3px rgba(0,0,0,.25)}
+.banner p{margin:0;font-size:15px;opacity:.95;z-index:1;text-shadow:0 1px 3px rgba(0,0,0,.25)}
 .dots{display:flex;justify-content:center;gap:5px;margin:-2px 0 4px}
 .dots i{width:6px;height:6px;border-radius:3px;background:#c5d0c6;transition:.25s}
 .dots i.on{width:18px;background:var(--g)}
@@ -82,7 +82,7 @@ img{max-width:100%}
 /* categories */
 .cats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px}
 .cat{background:#fff;border-radius:16px;padding:14px 6px 12px;display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center;font-size:13px;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.06);min-height:112px;justify-content:center}
-.cat .ci{width:54px;height:54px;border-radius:50%;background:var(--gl);color:var(--g);display:flex;align-items:center;justify-content:center}
+.cat .ci{width:60px;height:60px;border-radius:50%;background:var(--gl);color:var(--g);display:flex;align-items:center;justify-content:center}
 .cat:active{background:var(--gl)}
 
 /* product page */
@@ -215,3 +215,18 @@ img{max-width:100%}
 .hint-b .ic{color:#b07a00;margin-top:1px}
 .has-card{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px}
 .has-card summary{cursor:pointer;font-weight:600;color:var(--gd)}
+
+/* Kateqoriya adı */
+.cat .cn{line-height:1.2;font-size:12.5px}
+/* Əlaqə: loqo + haqqımızda birləşik */
+.aboutc{margin:12px;background:#fff;border-radius:20px;padding:14px 18px 14px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.aboutc img{width:46%;max-width:190px;display:block;margin:0 auto 2px}
+.aboutc .atag{color:var(--mut);letter-spacing:.08em;font-size:12px;margin-bottom:8px}
+.aboutc h3{margin:0 0 4px;font-size:15px;color:var(--gd)}
+.aboutc p{margin:0;font-size:13.5px;line-height:1.5;color:#2d3d32;white-space:pre-line;text-align:center}
+/* Əlaqə ikonları mərkəzdə */
+.socs{display:flex;justify-content:center;align-items:flex-start;gap:26px;flex-wrap:wrap;padding:6px 16px 12px}
+.socs a{display:flex;flex-direction:column;align-items:center;gap:7px;width:76px;color:var(--tx,#18241b);text-decoration:none}
+.socs .si{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 3px 8px rgba(0,0,0,.18)}
+.socs .si svg{display:block;margin:0}
+.socs b{font-size:13px;font-weight:600}

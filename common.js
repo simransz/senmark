@@ -20,6 +20,18 @@ const ICONS = {
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8c-1-3-5-4-5-1.5S10 8 12 8zM12 8c1-3 5-4 5-1.5S14 8 12 8z"/>',
   car: '<path d="M5 17H3v-5l2-5h14l2 5v5h-2"/><path d="M3 12h18"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M9.5 17h5"/>',
   grid: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
+  sofa: '<path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 13a2 2 0 0 1 4 0v1h10v-1a2 2 0 0 1 4 0v5H3z"/><path d="M5.5 18v2M18.5 18v2"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  tshirt: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
+  laptop: '<rect x="4" y="5" width="16" height="11" rx="1.8"/><path d="M2 19.5h20"/><path d="M10.5 16v3.5M13.5 16v3.5"/>',
+  cupcake: '<path d="M6.5 13l1.4 7.5h8.2l1.4-7.5"/><path d="M5 13a3.2 3.2 0 0 1 .9-6.1 4.5 4.5 0 0 1 12.2 0A3.2 3.2 0 0 1 19 13z"/><path d="M12 3.2v-1M10 16v2.5M14 16v2.5"/>',
+  flower: '<path d="M12 22v-9"/><path d="M7 4c0 5.5 2 9 5 9s5-3.5 5-9l-2.6 2.2L12 3 9.6 6.2z"/><path d="M12 19c-3.2 0-5-1.4-5-4M12 18c3.2 0 5-1.4 5-4"/>',
+  gem: '<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9 3l-2 6 5 12 5-12-2-6"/>',
+  dumbbell2: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+  lamp: '<path d="M8.5 3h7l3 9h-13z"/><path d="M12 12v7.5M8 21h8"/>',
+  frame: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 18.5c.6-2.6 2.4-4 4.5-4s3.9 1.4 4.5 4"/>',
+  building: '<rect x="4" y="3" width="10" height="18" rx="1"/><path d="M14 9h5a1 1 0 0 1 1 1v11h-6"/><path d="M7.5 7h3M7.5 11h3M7.5 15h3M17 13h.01M17 17h.01"/>',
+  car2: '<path d="M4 16H3v-4l1.8-4.2A2 2 0 0 1 6.6 6.5h10.8a2 2 0 0 1 1.8 1.3L21 12v4h-1"/><path d="M3 12h18"/><circle cx="7.5" cy="16.5" r="2"/><circle cx="16.5" cy="16.5" r="2"/><path d="M9.5 16.5h5"/>',
   crown: '<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',
   pin: '<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
   percent: '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
@@ -96,12 +108,15 @@ let S = {
   about: 'Senmark — sizin üçün seçilmiş məhsulları və etibarlı xidmətləri bir yerə topladığımız marketplace-dir.\n\nƏl işi məhsullardan hədiyyəliklərə, gözəllik və ev məhsullarından peşəkar xidmətlərə qədər hər şeyi sadə və rahat şəkildə tapa bilərsiniz.\n\nHər alışınızdan Sencoin qazanın, növbəti alışda isə ondan ödənişdə istifadə edin. Bizimlə olduğunuz üçün təşəkkür edirik!'
 };
 const DEFAULT_CATS = [
-  { slug: 'ev-ve-yasam', name: 'Ev və yaşam', icon: 'home' }, { slug: 'xidmetler', name: 'Xidmətlər', icon: 'tools' },
-  { slug: 'moda', name: 'Moda', icon: 'shirt' }, { slug: 'elektronika', name: 'Elektronika', icon: 'phone' },
-  { slug: 'gozellik', name: 'Gözəllik', icon: 'sparkle' }, { slug: 'idman-hobbi', name: 'İdman və hobbi', icon: 'dumbbell' },
-  { slug: 'usaq-dunyasi', name: 'Uşaq dünyası', icon: 'teddy' }, { slug: 'zerif-dadlar', name: 'Zərif dadlar', icon: 'cup' },
-  { slug: 'kitab-ofis', name: 'Kitab və ofis', icon: 'book' }, { slug: 'hediyyelik', name: 'Hədiyyəlik', icon: 'gift' },
-  { slug: 'avto', name: 'Avto', icon: 'car' }, { slug: 'diger', name: 'Digər', icon: 'grid' }
+  { slug: 'ev-ve-yasam', name: 'Ev və yaşam', icon: 'sofa' }, { slug: 'xidmetler', name: 'Xidmətlər', icon: 'wrench' },
+  { slug: 'moda', name: 'Geyim', icon: 'tshirt' }, { slug: 'elektronika', name: 'Elektronika', icon: 'laptop' },
+  { slug: 'zerif-dadlar', name: 'Zərif dadlar', icon: 'cupcake' }, { slug: 'usaq-dunyasi', name: 'Uşaq dünyası', icon: 'teddy' },
+  { slug: 'gul-dunyasi', name: 'Gül dünyası', icon: 'flower' }, { slug: 'aksessuar', name: 'Aksessuar', icon: 'gem' },
+  { slug: 'idman-hobbi', name: 'İdman və hobbi', icon: 'dumbbell2' }, { slug: 'kitab-ofis', name: 'Kitab və ofis', icon: 'book' },
+  { slug: 'hediyyelik', name: 'Hədiyyəlik', icon: 'gift' }, { slug: 'avto', name: 'Avtomobil', icon: 'car2' },
+  { slug: 'dekor', name: 'Dekor', icon: 'lamp' }, { slug: 'portret-keramika', name: 'Portret və keramika', icon: 'frame' },
+  { slug: 'dasinmaz-emlak', name: 'Daşınmaz əmlak', icon: 'building' },
+  { slug: 'diger', name: 'Digər', icon: 'grid' }
 ];
 const DEFAULT_BANNERS = [
   { title: 'Premium məhsullar', subtitle: 'Seçilmiş keyfiyyət', icon: 'crown', color: '#0a7d12', link: '#/list/premium' },

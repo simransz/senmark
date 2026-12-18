@@ -131,22 +131,46 @@ async function buildHome() {
 }
 function renderBanners(list) {
   const box = $('#banners'); if (!box || !list.length) return;
-  box.innerHTML = list.map(b => `<a class="banner" href="${esc(b.link || '#/')}" style="background-color:${esc(b.color || '#0a9a14')};${b.image_url ? `background-image:linear-gradient(90deg,rgba(0,0,0,.45),rgba(0,0,0,.05)),url('${esc(b.image_url)}')` : `background-image:linear-gradient(135deg,${esc(b.color || '#0a9a14')},rgba(0,0,0,.28))`}">
-      <h3>${esc(b.title)}</h3><p>${esc(b.subtitle || '')}</p><span class="b-ic">${icon(b.icon || 'star', 44)}</span></a>`).join('');
-  const dots = $('#bdots'); dots.innerHTML = list.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('');
-  let idx = 0, touching = false;
-  const slides = $$('.banner', box);
-  const slideW = () => slides[0].offsetWidth + 10;
-  const mark = () => { const i = Math.round(box.scrollLeft / slideW()); $$('i', dots).forEach((d, k) => d.classList.toggle('on', k === i)); idx = i; };
-  box.addEventListener('scroll', mark, { passive: true });
-  box.addEventListener('touchstart', () => { touching = true; }, { passive: true });
-  box.addEventListener('touchend', () => { setTimeout(() => { touching = false; }, 2500); }, { passive: true });
+  const n = list.length;
+  const one = b => `<a class="banner" draggable="false" href="${esc(b.link || '#/')}" style="background-color:${esc(b.color || '#0a9a14')};${b.image_url ? `background-image:linear-gradient(90deg,rgba(0,0,0,.45),rgba(0,0,0,.05)),url('${esc(b.image_url)}')` : `background-image:linear-gradient(135deg,${esc(b.color || '#0a9a14')},rgba(0,0,0,.28))`}">
+      <h3>${esc(b.title)}</h3><p>${esc(b.subtitle || '')}</p><span class="b-ic">${icon(b.icon || 'star', 54)}</span></a>`;
+  const seq = n > 1 ? [list[n - 1], ...list, list[0]] : list;
+  box.innerHTML = `<div class="b-track" id="bTrack">${seq.map(one).join('')}</div>`;
+  const track = $('#bTrack'), dots = $('#bdots');
+  dots.innerHTML = list.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('');
+  if (n < 2) return;
+  const GAP = 10;
+  let idx = 0, dragging = false, sx = 0, dx = 0, moved = false;
+  const slideW = () => track.children[0].offsetWidth;
+  const base = i => (box.clientWidth - slideW()) / 2 - (i + 1) * (slideW() + GAP);
+  const place = (i, anim) => { track.style.transition = anim ? 'transform .55s ease' : 'none'; track.style.transform = `translate3d(${base(i)}px,0,0)`; };
+  const mark = () => { const k = ((idx % n) + n) % n; $$('i', dots).forEach((d, j) => d.classList.toggle('on', j === k)); };
+  const go = i => { idx = i; place(idx, true); mark(); };
+  track.addEventListener('transitionend', () => {
+    if (idx >= n) { idx = 0; place(0, false); } else if (idx < 0) { idx = n - 1; place(idx, false); }
+  });
+  place(0, false);
+  box.onpointerdown = e => { dragging = true; moved = false; sx = e.clientX; dx = 0; track.style.transition = 'none'; };
+  box.onpointermove = e => {
+    if (!dragging) return;
+    dx = e.clientX - sx; if (Math.abs(dx) > 6) moved = true;
+    track.style.transform = `translate3d(${base(idx) + dx}px,0,0)`;
+  };
+  const end = () => {
+    if (!dragging) return; dragging = false;
+    if (dx < -45) go(idx + 1); else if (dx > 45) go(idx - 1); else place(idx, true);
+    lastTouch = Date.now();
+  };
+  box.onpointerup = end; box.onpointercancel = end; box.onpointerleave = end;
+  box.addEventListener('click', e => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+  let lastTouch = 0;
+  addEventListener('resize', () => place(idx, false));
   clearInterval(bannerTimer);
   bannerTimer = setInterval(() => {
-    if (touching || $home.hidden || document.hidden) return;
-    idx = (idx + 1) % slides.length;
-    box.scrollTo({ left: idx * slideW(), behavior: 'smooth' });
-  }, 3500);
+    if (dragging || $home.hidden || document.hidden || Date.now() - lastTouch < 2500) return;
+    if (idx >= n) return;
+    go(idx + 1);
+  }, 3200);
 }
 
 /* ---------- Axtarış ---------- */
@@ -186,7 +210,7 @@ async function renderCats(token) {
   $view.innerHTML = topbar('Kateqoriyalar') + '<div class="sentinel"><div class="spin"></div></div>';
   const cats = await getCats(); if (token !== routeToken) return;
   $view.innerHTML = topbar('Kateqoriyalar') + `<div class="cats">${cats.map(c =>
-    `<a class="cat" href="#/cat/${c.slug}"><span class="ci">${icon(c.icon, 28)}</span>${esc(c.name)}</a>`).join('')}</div>`;
+    `<a class="cat" href="#/cat/${c.slug}"><span class="ci">${icon(c.icon, 32)}</span><span class="cn">${esc(c.name)}</span></a>`).join('')}</div>`;
 }
 async function renderCat(token, slug) {
   const cats = await getCats(); if (token !== routeToken) return;
@@ -386,15 +410,15 @@ ACTIONS.orderAll = el => {
 async function renderContact() {
   const ig = S.instagram, tt = S.tiktok;
   $view.innerHTML = `${topbar('Əlaqə')}
-    <div class="hero"><img src="logo-card.png" alt="Senmark"><p>Marketplace &amp; Services</p></div>
-    <div class="panel about"><h3>Haqqımızda</h3><p>${esc(S.about)}</p>
-      <div class="vals"><span>${icon('gift', 18)} Seçilmiş məhsullar</span><span>${icon('shield', 18)} Etibarlı xidmət</span><span>${icon('coin', 18)} Sencoin bonus</span></div></div>
-    <div class="group-t">Bizimlə əlaqə</div>
-    <a class="soc" href="${waLink('Salam, Senmark ilə əlaqə saxlamaq istəyirəm.')}" target="_blank" rel="noopener"><span class="si wa">${brand('whatsapp', 30)}</span><span><b>WhatsApp</b><small>Birbaşa yazın</small></span>${icon('chevron', 20)}</a>
-    <a class="soc" href="${esc(ig)}" target="_blank" rel="noopener"><span class="si ig">${icon('instagram', 30)}</span><span><b>Instagram</b><small>senmark.az</small></span>${icon('chevron', 20)}</a>
-    <a class="soc" href="${esc(tt)}" target="_blank" rel="noopener"><span class="si tt">${brand('tiktok', 28)}</span><span><b>TikTok</b><small>senmark.az</small></span>${icon('chevron', 20)}</a>
-    ${S.email ? `<a class="soc" href="mailto:${esc(S.email)}"><span class="si ml">${icon('mail', 28)}</span><span><b>E-poçt</b><small>${esc(S.email)}</small></span>${icon('chevron', 20)}</a>` : ''}
-    <div class="note" style="text-align:center;padding:6px 20px 14px">© Senmark · Senz Group</div>`;
+    <div class="aboutc"><img src="logo-card.png" alt="Senmark"><div class="atag">Marketplace &amp; Services</div>
+      <h3>Haqqımızda</h3><p>${esc(S.about)}</p></div>
+    <div class="group-t" style="text-align:center">Bizimlə əlaqə</div>
+    <div class="socs">
+      <a href="${waLink('Salam, Senmark ilə əlaqə saxlamaq istəyirəm.')}" target="_blank" rel="noopener"><span class="si wa">${brand('whatsapp', 32)}</span><b>WhatsApp</b></a>
+      <a href="${esc(ig)}" target="_blank" rel="noopener"><span class="si ig">${icon('instagram', 32)}</span><b>Instagram</b></a>
+      <a href="${esc(tt)}" target="_blank" rel="noopener"><span class="si tt">${brand('tiktok', 30)}</span><b>TikTok</b></a>
+    </div>
+    <div class="note" style="text-align:center;padding:4px 20px 14px">senmark.az · © Senmark · Senz Group</div>`;
 }
 
 /* ---------- Kabinet ---------- */
@@ -405,7 +429,12 @@ async function loadMe() {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { ME = false; return; }
     HAS_SESSION = true;
-    const { data, error } = await sb.from('sm_profiles').select('*').eq('user_id', session.user.id).maybeSingle();
+    let { data, error } = await sb.from('sm_profiles').select('*').eq('user_id', session.user.id).maybeSingle();
+    if (!data && !error) {
+      const r = await sb.rpc('sm_ensure_profile');
+      if (r.error) PROFILE_ERR = r.error.message;
+      else { const r2 = await sb.from('sm_profiles').select('*').eq('user_id', session.user.id).maybeSingle(); data = r2.data; error = r2.error; }
+    }
     if (error) PROFILE_ERR = error.message;
     ME = data || false;
   } catch (e) { ME = false; PROFILE_ERR = e && e.message || ''; }
@@ -458,7 +487,12 @@ async function submitAuth(reg, f) {
       if (!data.session) return drawAuth('login', 'Qeydiyyat tamamlandı. İndi daxil ola bilərsiniz.');
     } else {
       const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) return drawAuth('login', 'Telefon nömrəsi və ya parol yanlışdır');
+      if (error) {
+        const m = /confirm/i.test(error.message) ? 'Hesab hələ təsdiqlənməyib. Bizimlə əlaqə saxlayın.'
+          : /invalid login/i.test(error.message) ? 'Telefon nömrəsi və ya parol yanlışdır'
+          : 'Giriş alınmadı: ' + error.message;
+        return drawAuth('login', m);
+      }
     }
     toast('Xoş gəldiniz!');
     ME = null; route();
