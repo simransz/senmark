@@ -98,7 +98,7 @@ function mountList(el, fetchPage, emptyText) {
       if (rows.length < PAGE) done = true;
       sent.innerHTML = (done && !from) ? emptyBox(emptyText) : '';
     } catch (e) {
-      sent.innerHTML = `<div class="empty">Yüklənmə xətası<br><button class="btn btn-o" style="margin-top:10px" data-act="retry">Yenidən cəhd et</button></div>`;
+      sent.innerHTML = `<div class="empty">Yüklənmə xətası<br><small style="display:block;margin-top:6px;word-break:break-word">${esc(e && e.message || '')}</small><button class="btn btn-o" style="margin-top:10px" data-act="retry">Yenidən cəhd et</button></div>`;
       sent.querySelector('[data-act=retry]').onclick = () => { loading = false; more(); };
       return;
     }
@@ -122,10 +122,12 @@ async function buildHome() {
   $home.innerHTML = `<div class="banners" id="banners"></div><div class="dots" id="bdots"></div>
     <div class="sec-title"><h2>Yeni məhsullar</h2></div><div id="homeList"></div>`;
   mountList($('#homeList'), (a, b) => newest(baseQ(), a, b), 'Hələ məhsul əlavə edilməyib');
+  let list = [];
   try {
     const { data } = await sb.from('sm_banners').select('*').eq('is_active', true).order('sort');
-    renderBanners(data || []);
-  } catch (e) { /* bannersiz davam */ }
+    list = data || [];
+  } catch (e) { /* ehtiyat bannerlər */ }
+  renderBanners(list.length ? list : DEFAULT_BANNERS);
 }
 function renderBanners(list) {
   const box = $('#banners'); if (!box || !list.length) return;
@@ -175,8 +177,10 @@ function renderSearch(token, term) {
 
 /* ---------- Kateqoriyalar ---------- */
 async function getCats() {
-  if (!CATS) { const { data } = await sb.from('sm_categories').select('*').order('sort'); CATS = data || []; }
-  return CATS;
+  if (!CATS) {
+    try { const { data } = await sb.from('sm_categories').select('*').order('sort'); CATS = (data && data.length) ? data : null; } catch (e) { CATS = null; }
+  }
+  return CATS || DEFAULT_CATS;
 }
 async function renderCats(token) {
   $view.innerHTML = topbar('Kateqoriyalar') + '<div class="sentinel"><div class="spin"></div></div>';
@@ -189,7 +193,10 @@ async function renderCat(token, slug) {
   const c = cats.find(x => x.slug === slug);
   if (!c) { $view.innerHTML = topbar('Kateqoriya') + emptyBox('Kateqoriya tapılmadı'); return; }
   $view.innerHTML = topbar(c.name) + '<div id="cl" style="padding-top:12px"></div>';
-  mountList($('#cl'), (a, b) => newest(baseQ().eq('category_id', c.id), a, b), 'Bu kateqoriyada hələ məhsul yoxdur');
+  let cid = c.id;
+  if (!cid) { try { const r = await sb.from('sm_categories').select('id').eq('slug', slug).maybeSingle(); cid = r.data && r.data.id; } catch (e) { /* aşağıda */ } }
+  if (!cid) { $('#cl').innerHTML = emptyBox('Kateqoriya yüklənmədi'); return; }
+  mountList($('#cl'), (a, b) => newest(baseQ().eq('category_id', cid), a, b), 'Bu kateqoriyada hələ məhsul yoxdur');
 }
 
 /* ---------- Siyahılar: premium / endirim / məkan ---------- */
@@ -379,43 +386,55 @@ ACTIONS.orderAll = el => {
 async function renderContact() {
   const ig = S.instagram, tt = S.tiktok;
   $view.innerHTML = `${topbar('Əlaqə')}
-    <div class="about-logo"><img src="logo.png" alt="Senmark"></div>
-    <div class="panel"><h3>Haqqımızda</h3><p>${esc(S.about)}</p></div>
-    <a class="soc" href="${waLink('Salam, Senmark ilə əlaqə saxlamaq istəyirəm.')}" target="_blank" rel="noopener"><span class="si wa">${icon('whatsapp', 26)}</span><span><b>WhatsApp</b><small>Birbaşa yazın</small></span>${icon('chevron', 20)}</a>
-    <a class="soc" href="${esc(ig)}" target="_blank" rel="noopener"><span class="si ig">${icon('instagram', 26)}</span><span><b>Instagram</b><small>senmark.az</small></span>${icon('chevron', 20)}</a>
-    <a class="soc" href="${esc(tt)}" target="_blank" rel="noopener"><span class="si tt">${icon('tiktok', 26)}</span><span><b>TikTok</b><small>senmark.az</small></span>${icon('chevron', 20)}</a>
-    ${S.email ? `<a class="soc" href="mailto:${esc(S.email)}"><span class="si ml">${icon('mail', 26)}</span><span><b>E-poçt</b><small>${esc(S.email)}</small></span>${icon('chevron', 20)}</a>` : ''}
+    <div class="hero"><img src="logo-card.png" alt="Senmark"><p>Marketplace &amp; Services</p></div>
+    <div class="panel about"><h3>Haqqımızda</h3><p>${esc(S.about)}</p>
+      <div class="vals"><span>${icon('gift', 18)} Seçilmiş məhsullar</span><span>${icon('shield', 18)} Etibarlı xidmət</span><span>${icon('coin', 18)} Sencoin bonus</span></div></div>
+    <div class="group-t">Bizimlə əlaqə</div>
+    <a class="soc" href="${waLink('Salam, Senmark ilə əlaqə saxlamaq istəyirəm.')}" target="_blank" rel="noopener"><span class="si wa">${brand('whatsapp', 30)}</span><span><b>WhatsApp</b><small>Birbaşa yazın</small></span>${icon('chevron', 20)}</a>
+    <a class="soc" href="${esc(ig)}" target="_blank" rel="noopener"><span class="si ig">${icon('instagram', 30)}</span><span><b>Instagram</b><small>senmark.az</small></span>${icon('chevron', 20)}</a>
+    <a class="soc" href="${esc(tt)}" target="_blank" rel="noopener"><span class="si tt">${brand('tiktok', 28)}</span><span><b>TikTok</b><small>senmark.az</small></span>${icon('chevron', 20)}</a>
+    ${S.email ? `<a class="soc" href="mailto:${esc(S.email)}"><span class="si ml">${icon('mail', 28)}</span><span><b>E-poçt</b><small>${esc(S.email)}</small></span>${icon('chevron', 20)}</a>` : ''}
     <div class="note" style="text-align:center;padding:6px 20px 14px">© Senmark · Senz Group</div>`;
 }
 
 /* ---------- Kabinet ---------- */
+let HAS_SESSION = false, PROFILE_ERR = '';
 async function loadMe() {
+  HAS_SESSION = false; PROFILE_ERR = '';
   try {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { ME = false; return; }
-    const { data } = await sb.from('sm_profiles').select('*').eq('user_id', session.user.id).maybeSingle();
+    HAS_SESSION = true;
+    const { data, error } = await sb.from('sm_profiles').select('*').eq('user_id', session.user.id).maybeSingle();
+    if (error) PROFILE_ERR = error.message;
     ME = data || false;
-  } catch (e) { ME = false; }
+  } catch (e) { ME = false; PROFILE_ERR = e && e.message || ''; }
 }
 async function renderCabinet(token) {
   $view.innerHTML = topbar('Kabinet') + '<div class="sentinel"><div class="spin"></div></div>';
   await loadMe(); if (token !== routeToken) return;
+  if (!ME && HAS_SESSION) {
+    $view.innerHTML = `${topbar('Kabinet')}<div class="form"><div class="err">Hesaba daxil olundu, lakin profil məlumatı yüklənmədi.<br><small style="word-break:break-word">${esc(PROFILE_ERR || 'Profil tapılmadı')}</small></div>
+      <button class="btn btn-g btn-lg" onclick="location.reload()">Yenilə</button><button class="btn btn-o btn-lg" data-act="logout">Çıxış</button></div>`;
+    return;
+  }
   if (!ME) return drawAuth('login');
   drawCabinet(token);
 }
 function drawAuth(mode, msg = '') {
   const reg = mode === 'reg';
   $view.innerHTML = `${topbar('Kabinet')}
-    <div class="about-logo" style="padding-top:14px"><img src="logo.png" style="width:55%" alt=""></div>
+    <div class="about-logo" style="padding-top:14px"><img src="logo-card.png" style="width:62%" alt=""></div>
     <div class="note" style="text-align:center;padding:8px 24px 0">Daxil olun və Sencoin bonuslarınızı izləyin</div>
     <div class="tabs"><button class="${reg ? '' : 'on'}" data-act="tab" data-m="login">Giriş</button><button class="${reg ? 'on' : ''}" data-act="tab" data-m="reg">Qeydiyyat</button></div>
     <form class="form" id="authForm" style="padding-top:2px">
       ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
       ${reg ? `<div class="field"><label>Ad</label><input name="fn" required autocomplete="given-name"></div>
       <div class="field"><label>Soyad</label><input name="ln" required autocomplete="family-name"></div>` : ''}
-      <div class="field"><label>Telefon nömrəsi</label><input name="ph" type="tel" inputmode="tel" placeholder="077 717 12 37" required autocomplete="tel"></div>
+      <div class="field"><label>Telefon nömrəsi</label><input name="ph" type="tel" inputmode="tel" placeholder="0XX XXX XX XX" required autocomplete="tel"></div>
       <div class="field"><label>Parol</label><input name="pw" type="password" minlength="6" required autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="Ən azı 6 simvol"></div>
-      ${reg ? `<div class="field"><label>Kart nömrəsi (mağazada kartınız varsa)</label><input name="card" inputmode="numeric" placeholder="1234 5678 9012 3456"></div>
+      ${reg ? `<div class="hint-b">${icon('gift', 18)}<span>Qeydiyyatdan sonra bonus kartınız <b>avtomatik</b> yaradılır və Kabinetdə görünür.</span></div>
+      <details class="has-card"><summary>Mağazadan bonus kartım var</summary><div class="field" style="margin-top:8px"><label>16 rəqəmli kart nömrəsi</label><input name="card" inputmode="numeric" placeholder="Kart nömrəsini yazın"><div class="note" style="margin-top:4px">Mağazada sizə kart verilibsə, nömrəsini yazın — toplanmış bonuslarınız hesabınıza bağlanacaq.</div></div></details>
       <label class="agree"><input type="checkbox" name="agree" required><span><a href="#/legal/privacy">Məxfilik siyasəti</a> və <a href="#/legal/terms">İstifadə şərtləri</a> ilə razıyam</span></label>` : ''}
       <button class="btn btn-g btn-lg" type="submit">${reg ? 'Qeydiyyatdan keç' : 'Daxil ol'}</button>
     </form>
@@ -426,7 +445,7 @@ ACTIONS.tab = el => drawAuth(el.dataset.m);
 async function submitAuth(reg, f) {
   const btn = $('#authForm button[type=submit]'); btn.disabled = true;
   const phone = normPhone(f.get('ph'));
-  if (!phone) { drawAuth(reg ? 'reg' : 'login', 'Telefon nömrəsi düzgün deyil (məs: 077 717 12 37)'); return; }
+  if (!phone) { drawAuth(reg ? 'reg' : 'login', 'Telefon nömrəsi düzgün deyil (məs: 050 123 45 67)'); return; }
   const email = `${phone}@senmark.app`, password = f.get('pw');
   try {
     if (reg) {

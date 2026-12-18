@@ -22,7 +22,7 @@ async function init() {
 function loginView(msg = '') {
   A.innerHTML = `<div class="about-logo" style="padding-top:40px"><img src="logo.png" alt=""></div>
     <form class="form" id="lf"><h2 style="margin:0;text-align:center">Admin giriş</h2>${msg ? `<div class="err">${esc(msg)}</div>` : ''}
-    <div class="field"><label>Telefon</label><input name="ph" type="tel" required placeholder="077 717 12 37"></div>
+    <div class="field"><label>Telefon</label><input name="ph" type="tel" required placeholder="0XX XXX XX XX"></div>
     <div class="field"><label>Parol</label><input name="pw" type="password" required></div>
     <button class="btn btn-g btn-lg">Daxil ol</button>
     <a href="./" class="note" style="text-align:center">← Sayta qayıt</a></form>`;
