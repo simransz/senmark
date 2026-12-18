@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#067a0d">
+<title>Senmark — Admin panel</title>
+<link rel="icon" href="coin.png">
+<link rel="stylesheet" href="style.css">
+<style>
+#app{padding-bottom:30px}
+.atop{position:sticky;top:0;z-index:20;background:#067a0d;color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px}
+.atop img{height:30px;background:#fff;border-radius:8px;padding:2px}
+.atop h1{flex:1;margin:0;font-size:16px}
+.atop button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:10px;padding:7px 10px}
+.atabs{position:sticky;top:50px;z-index:19;display:flex;gap:6px;overflow-x:auto;background:#fff;padding:8px;box-shadow:0 1px 0 var(--line);scrollbar-width:none}
+.atabs::-webkit-scrollbar{display:none}
+.atabs button{flex:none;border:0;background:#eef3ee;border-radius:999px;padding:8px 14px;font-weight:700;color:var(--mut)}
+.atabs button.on{background:var(--g);color:#fff}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px}
+.stat{background:#fff;border-radius:14px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.stat small{color:var(--mut)}.stat b{display:block;font-size:20px;color:var(--gd);margin-top:3px}
+.tb{display:flex;gap:8px;padding:12px}
+.tb .inp{flex:1}
+.tb .btn{width:auto;padding:0 14px;white-space:nowrap}
+.ac{background:#fff;margin:0 12px 10px;border-radius:14px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.ac .h{display:flex;gap:10px;align-items:center}
+.ac .th{width:56px;height:56px;border-radius:10px;overflow:hidden;background:#e9efe9;flex:none;display:flex;align-items:center;justify-content:center;color:#9fb0a2}
+.ac .th img{width:100%;height:100%;object-fit:cover}
+.ac .grow{flex:1;min-width:0}
+.ac small{color:var(--mut);display:block}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.acts .btn{width:auto;flex:1;padding:8px 10px;min-width:90px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.modal .sheet{background:var(--bg);width:100%;max-width:480px;max-height:92vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:14px}
+.modal h2{margin:0 0 12px;font-size:18px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumbs .t{position:relative;width:70px;height:70px;border-radius:10px;overflow:hidden;background:#e9efe9}
+.thumbs .t img{width:100%;height:100%;object-fit:cover}
+.thumbs .t button{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.6);color:#fff;border:0;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;padding:0}
+.thumbs .t i{position:absolute;left:3px;bottom:2px;background:rgba(0,0,0,.55);color:#fff;font-size:10px;border-radius:5px;padding:0 4px;font-style:normal}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cb{display:flex;gap:8px;align-items:center;font-size:14px}
+.cb input{width:20px;height:20px;accent-color:var(--g)}
+.hint{background:#fff8dc;border:1px solid #f0d46a;border-radius:10px;padding:8px 10px;font-size:13px}
+video{width:100%;border-radius:12px;background:#000}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
