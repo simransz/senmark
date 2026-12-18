@@ -569,7 +569,7 @@ function drawChPw(msg = '', ok = false) {
       <div class="note" style="padding:4px 2px 8px">Yeni parolu yalnız siz bilirsiniz. Başqası tərəfindən təyin edilmiş parolu dərhal dəyişməyiniz tövsiyə olunur.</div>
       ${msg ? `<div class="${ok ? 'okmsg' : 'err'}">${esc(msg)}</div>` : ''}
       <div class="field"><label>Yeni parol</label><div class="pw"><input name="p1" type="password" minlength="6" required autocomplete="new-password" placeholder="Ən azı 6 simvol"><button type="button" class="eye" data-act="eye" aria-label="Parolu göstər">${icon('eye', 22)}</button></div></div>
-      <div class="field"><label>Yeni parol (təkrar)</label><input name="p2" type="password" minlength="6" required autocomplete="new-password"></div>
+      <div class="field"><label>Yeni parol (təkrar)</label><div class="pw"><input name="p2" type="password" minlength="6" required autocomplete="new-password"><button type="button" class="eye" data-act="eye" aria-label="Parolu göstər">${icon('eye', 22)}</button></div></div>
       <button class="btn btn-g btn-lg" type="submit">Yadda saxla</button>
       <button class="btn btn-o btn-lg" type="button" onclick="route()">Ləğv et</button>
     </form>`;
