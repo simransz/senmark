@@ -107,7 +107,7 @@ function pForm(p) {
     <label class="cb"><input type="checkbox" name="is_active" ${!p || p.is_active ? 'checked' : ''}> Saytda göstər</label>
     <div class="field"><label>Şəkillər (maks. 8)</label><div class="thumbs" id="thumbs"></div>
       <label class="btn btn-o" style="margin-top:8px">${icon('plus', 18)} Şəkil əlavə et<input type="file" id="pfile" accept="image/*" multiple hidden></label></div>
-    <div id="pmsg"></div>
+    <div class="note">Müştəriyə bu parolu bildirin və Kabinet → Parolu dəyiş bölməsində öz parolunu qoymasını deyin.</div><div id="pmsg"></div>
     <div class="two"><button type="button" class="btn btn-grey btn-lg" data-a="close">Ləğv et</button><button class="btn btn-g btn-lg">Yadda saxla</button></div></form>`);
   drawThumbs();
   $('#pfile').onchange = async e => {
@@ -258,7 +258,7 @@ async function loadC() {
   const { data } = await q; const box = $('#clist'); if (!box) return;
   window.CR = {}; (data || []).forEach(c => CR[c.id] = c);
   box.innerHTML = (data || []).map(c => `<div class="ac"><div class="h"><div class="grow"><b>${esc([c.first_name, c.last_name].join(' ') || '—')}</b>${c.role === 'admin' ? ' <span class="chip order_only">Admin</span>' : ''}${c.user_id ? '' : ' <span class="chip sold_out">Hesabsız</span>'}<small>${showPhone(c.phone)} · ${showCard(c.card_number)}</small></div><b style="color:#7a5200">${fmtS(c.sencoin)}</b></div>
-    <div class="acts"><button class="btn btn-o" data-a="chist" data-id="${c.id}">Tarixçə</button><button class="btn btn-grey" data-a="cadj" data-id="${c.id}">Balansı düzəlt</button></div></div>`).join('') || '<div class="empty">Müştəri yoxdur</div>';
+    <div class="acts"><button class="btn btn-o" data-a="chist" data-id="${c.id}">Tarixçə</button><button class="btn btn-grey" data-a="cadj" data-id="${c.id}">Balansı düzəlt</button>${c.user_id ? `<button class="btn btn-grey" data-a="cpw" data-id="${c.id}">Parolu dəyiş</button>` : ''}</div></div>`).join('') || '<div class="empty">Müştəri yoxdur</div>';
 }
 ACT.chist = async el => {
   const c = CR[el.dataset.id];
@@ -271,6 +271,18 @@ ACT.cadj = el => {
     <div class="field"><label>Sencoin (+ artırmaq, − azaltmaq)</label><input name="v" type="number" step="0.01" required></div><div class="field"><label>Səbəb</label><input name="n" required></div><div id="amsg"></div>
     <div class="two"><button type="button" class="btn btn-grey btn-lg" data-a="close">Ləğv et</button><button class="btn btn-g btn-lg">Təsdiqlə</button></div></form>`);
 };
+ACT.cpw = el => {
+  const c = CR[el.dataset.id];
+  modal(`<h2>Parolu dəyiş</h2><form class="form" id="pf" style="padding:0" data-id="${c.id}"><div class="hint">${esc([c.first_name, c.last_name].join(' '))} · ${showPhone(c.phone)}</div>
+    <div class="field"><label>Müvəqqəti parol (ən azı 6 simvol)</label><input name="p" type="text" minlength="6" required autocomplete="off"></div><div id="pmsg"></div>
+    <div class="two"><button type="button" class="btn btn-grey btn-lg" data-a="close">Ləğv et</button><button class="btn btn-g btn-lg">Dəyiş</button></div></form>`);
+};
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'pf') return; e.preventDefault(); const f = new FormData(e.target);
+  const { error } = await sb.rpc('sm_admin_set_password', { p_profile: e.target.dataset.id, p_password: f.get('p') });
+  if (error) { $('#pmsg').innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
+  closeModal(); toast('Parol dəyişdi. Müştəriyə bildirin və Kabinetdə dəyişməsini deyin.');
+});
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'af') return; e.preventDefault(); const f = new FormData(e.target);
   const { error } = await sb.rpc('sm_adjust_balance', { p_profile: e.target.dataset.id, p_sencoin: parseFloat(f.get('v')), p_note: f.get('n') });

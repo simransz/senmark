@@ -230,3 +230,10 @@ img{max-width:100%}
 .socs .si{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 3px 8px rgba(0,0,0,.18)}
 .socs .si svg{display:block;margin:0}
 .socs b{font-size:13px;font-weight:600}
+
+/* Parol göstər + unutdum */
+.pw{position:relative}
+.pw input{padding-right:48px}
+.pw .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:42px;height:42px;border:0;background:none;color:var(--mut);display:flex;align-items:center;justify-content:center;border-radius:10px}
+.pw .eye svg{display:block}
+.linkb{border:0;background:none;color:var(--g);font:inherit;font-weight:600;font-size:14px;text-align:right;padding:0 2px;margin:-4px 0 4px;align-self:flex-end}

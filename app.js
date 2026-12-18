@@ -461,7 +461,8 @@ function drawAuth(mode, msg = '') {
       ${reg ? `<div class="field"><label>Ad</label><input name="fn" required autocomplete="given-name"></div>
       <div class="field"><label>Soyad</label><input name="ln" required autocomplete="family-name"></div>` : ''}
       <div class="field"><label>Telefon nömrəsi</label><input name="ph" type="tel" inputmode="tel" placeholder="0XX XXX XX XX" required autocomplete="tel"></div>
-      <div class="field"><label>Parol</label><input name="pw" type="password" minlength="6" required autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="Ən azı 6 simvol"></div>
+      <div class="field"><label>Parol</label><div class="pw"><input name="pw" type="password" minlength="6" required autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="Ən azı 6 simvol"><button type="button" class="eye" data-act="eye" aria-label="Parolu göstər">${icon('eye', 22)}</button></div></div>
+      ${reg ? '' : `<button type="button" class="linkb" data-act="forgot">Parolu unutmusunuz?</button>`}
       ${reg ? `<div class="hint-b">${icon('gift', 18)}<span>Qeydiyyatdan sonra bonus kartınız <b>avtomatik</b> yaradılır və Kabinetdə görünür.</span></div>
       <details class="has-card"><summary>Mağazadan bonus kartım var</summary><div class="field" style="margin-top:8px"><label>16 rəqəmli kart nömrəsi</label><input name="card" inputmode="numeric" placeholder="Kart nömrəsini yazın"><div class="note" style="margin-top:4px">Mağazada sizə kart verilibsə, nömrəsini yazın — toplanmış bonuslarınız hesabınıza bağlanacaq.</div></div></details>
       <label class="agree"><input type="checkbox" name="agree" required><span><a href="#/legal/privacy">Məxfilik siyasəti</a> və <a href="#/legal/terms">İstifadə şərtləri</a> ilə razıyam</span></label>` : ''}
@@ -471,6 +472,16 @@ function drawAuth(mode, msg = '') {
   $('#authForm').onsubmit = e => { e.preventDefault(); submitAuth(reg, new FormData(e.target)); };
 }
 ACTIONS.tab = el => drawAuth(el.dataset.m);
+ACTIONS.eye = el => {
+  const inp = el.parentElement.querySelector('input'); const show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  el.innerHTML = icon(show ? 'eyeoff' : 'eye', 22);
+  el.setAttribute('aria-label', show ? 'Parolu gizlət' : 'Parolu göstər');
+};
+ACTIONS.forgot = () => {
+  const ph = $('#authForm [name=ph]'); const p = ph && ph.value.trim();
+  open(waLink('Salam, Senmark kabinetinin parolunu unutmuşam.' + (p ? ' Telefon nömrəm: ' + p + '.' : '') + ' Zəhmət olmasa yeni parol təyin edin.'), '_blank');
+};
 async function submitAuth(reg, f) {
   const btn = $('#authForm button[type=submit]'); btn.disabled = true;
   const phone = normPhone(f.get('ph'));
@@ -524,6 +535,7 @@ async function drawCabinet(token) {
     <div id="ctab"><div class="sentinel"><div class="spin"></div></div></div>
     <div class="group-t" style="padding-top:14px">Məlumat</div>
     <div class="menu">${legalLinks()}
+      <button data-act="chpw">${icon('shield', 22)}Parolu dəyiş${icon('chevron', 18)}</button>
       <button data-act="delreq">${icon('trash', 22)}Hesabın silinməsini tələb et${icon('chevron', 18)}</button>
       ${p.role === 'admin' ? `<a href="admin.html">${icon('gear', 22)}Admin panel${icon('chevron', 18)}</a>` : ''}</div>`;
   cabData.token = token;
@@ -550,6 +562,25 @@ function drawCabTab(t) {
 }
 ACTIONS.ctab = el => drawCabTab(el.dataset.t);
 ACTIONS.logout = async () => { await sb.auth.signOut(); ME = null; cartUseS = false; toast('Çıxış edildi'); route(); };
+ACTIONS.chpw = () => drawChPw();
+function drawChPw(msg = '', ok = false) {
+  $view.innerHTML = `${topbar('Parolu dəyiş')}
+    <form class="form" id="pwForm">
+      <div class="note" style="padding:4px 2px 8px">Yeni parolu yalnız siz bilirsiniz. Başqası tərəfindən təyin edilmiş parolu dərhal dəyişməyiniz tövsiyə olunur.</div>
+      ${msg ? `<div class="${ok ? 'okmsg' : 'err'}">${esc(msg)}</div>` : ''}
+      <div class="field"><label>Yeni parol</label><div class="pw"><input name="p1" type="password" minlength="6" required autocomplete="new-password" placeholder="Ən azı 6 simvol"><button type="button" class="eye" data-act="eye" aria-label="Parolu göstər">${icon('eye', 22)}</button></div></div>
+      <div class="field"><label>Yeni parol (təkrar)</label><input name="p2" type="password" minlength="6" required autocomplete="new-password"></div>
+      <button class="btn btn-g btn-lg" type="submit">Yadda saxla</button>
+      <button class="btn btn-o btn-lg" type="button" onclick="route()">Ləğv et</button>
+    </form>`;
+  $('#pwForm').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    if (f.get('p1') !== f.get('p2')) return drawChPw('Parollar eyni deyil');
+    const { error } = await sb.auth.updateUser({ password: f.get('p1') });
+    if (error) return drawChPw(/different|same/i.test(error.message) ? 'Yeni parol köhnədən fərqli olmalıdır' : 'Parol dəyişmədi: ' + error.message);
+    toast('Parol dəyişdi'); route();
+  };
+}
 ACTIONS.delreq = () => {
   if (!ME) return;
   location.href = waLink(`Salam, hesabımın və şəxsi məlumatlarımın silinməsini istəyirəm.\nTelefon: ${showPhone(ME.phone)}\nKart: ${showCard(ME.card_number)}`);
