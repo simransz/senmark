@@ -263,8 +263,10 @@ async function renderProduct(token, id) {
   const b = bonusS(p.price);
   $view.innerHTML = `
     ${topbar('', `<button class="icon-btn" data-act="share" data-id="${p.id}" aria-label="Paylaş">${icon('share', 22)}</button>`).replace('<h1></h1>', '<h1>Məhsul</h1>')}
+    <div class="pwrap"><div class="pcol1">
     <div class="slider" id="slider">${(imgs.length ? imgs : ['']).map(s => `<div class="slide">${s ? `<img src="${esc(s)}" alt="">` : icon('image', 64)}</div>`).join('')}</div>
     ${imgs.length > 1 ? `<div class="sdots" id="sdots">${imgs.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
+    </div><div class="pcol2">
     <div class="pcard">
       <h1>${esc(p.name)}</h1>
       <div class="price"><b>${fmt(p.price)}</b>${disc ? `<s>${fmt(p.old_price)}</s>` : ''}</div>
@@ -281,7 +283,7 @@ async function renderProduct(token, id) {
     <div class="actionbar">
       <button class="btn btn-o btn-lg" data-act="order" data-id="${p.id}" ${dis}>Sifariş et</button>
       <button class="btn btn-g btn-lg" data-act="add" data-id="${p.id}" ${dis}>Səbətə əlavə et</button>
-    </div>`;
+    </div></div></div>`;
   const sl = $('#slider'), dots = $('#sdots');
   if (dots) sl.addEventListener('scroll', () => { const i = Math.round(sl.scrollLeft / sl.clientWidth); $$('i', dots).forEach((d, k) => d.classList.toggle('on', k === i)); }, { passive: true });
 }
@@ -635,7 +637,7 @@ async function route() {
     requestAnimationFrame(() => window.scrollTo(0, homeScroll));
     return;
   }
-  $home.hidden = true; $view.hidden = false; $view.innerHTML = '';
+  $home.hidden = true; $view.hidden = false; $view.innerHTML = ''; $view.className = 'v-' + name;
   window.scrollTo(0, 0);
   try {
     switch (name) {
