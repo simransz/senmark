@@ -287,3 +287,47 @@ img{max-width:100%}
 @media (min-width:1300px){
   .grid{grid-template-columns:repeat(5,1fr)}
 }
+
+/* ================= Tünd yaşıl tema (#0B3224) ================= */
+body.dark{--bg:#0B3224;--ga:#52e05f;--dk:#082519;background:#082519;color:#fff}
+body.dark #app{background:var(--bg);color:#fff}
+/* ağ kartlar: mətn tünd qalır */
+body.dark .pc,body.dark .pcard,body.dark .citem,body.dark .summary,body.dark .cat,body.dark .panel,body.dark .soc,
+body.dark .balance,body.dark .list,body.dark .legal,body.dark .menu,body.dark .aboutc,body.dark .hero,body.dark .actionbar,
+body.dark .sdots,body.dark .tabs,body.dark .chk,body.dark .hint-b,body.dark .bonus,body.dark .field input,body.dark .field select,
+body.dark .field textarea,body.dark .inp,body.dark .err,body.dark .okmsg,body.dark .toast{color:var(--tx)}
+/* başlıq, axtarış, menyu */
+body.dark .top,body.dark .topbar,body.dark #nav,body.dark .actionbar{background:var(--dk);box-shadow:none;border-color:rgba(255,255,255,.08)}
+body.dark .actionbar{color:#fff}
+body.dark .top-logo img{background:#fff;border-radius:12px;height:50px}
+body.dark .search{background:#fff;color:var(--mut)}
+body.dark .topbar h1{color:#fff}
+body.dark .icon-btn{color:#fff}
+body.dark .icon-btn:active{background:rgba(255,255,255,.12)}
+body.dark #nav a{color:#9db8a9}
+body.dark #nav a.on{color:var(--ga)}
+body.dark #nav a:hover{background:rgba(255,255,255,.08)}
+/* birbaşa fonda olan yazılar */
+body.dark .sec-title h2{color:#fff}
+body.dark .sec-title a{color:var(--ga)}
+body.dark .empty,body.dark .sentinel,body.dark .note,body.dark .group-t{color:#a8c4b3}
+body.dark .form .field label{color:#cfe5d7}
+body.dark .form .agree,body.dark .form>.note{color:#dff0e5}
+body.dark .agree a{color:var(--ga)}
+body.dark .linkb{color:var(--ga)}
+body.dark .dots i{background:rgba(255,255,255,.28)}
+body.dark .dots i.on{background:var(--ga)}
+body.dark .spin{border-color:rgba(255,255,255,.2);border-top-color:var(--ga)}
+body.dark .socs a{color:#fff}
+body.dark .socs .si{box-shadow:0 3px 10px rgba(0,0,0,.35)}
+body.dark .bcard{box-shadow:0 0 0 1px rgba(255,255,255,.18),0 8px 22px rgba(0,0,0,.4)}
+body.dark .tabs{background:rgba(255,255,255,.12)}
+body.dark .tabs button{color:#cfe5d7}
+body.dark .tabs button.on{background:#fff;color:var(--gd)}
+body.dark .pc{box-shadow:none}
+body.dark .btn-o{color:var(--gd)}
+body.dark .form>.btn-o,body.dark .form>.btn-red{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+body.dark .pimg{background:#e9efe9}
+body.dark .legal,body.dark .panel{color:var(--tx)}
+@media (min-width:900px){body.dark #app{box-shadow:0 0 40px rgba(0,0,0,.45)}body.dark #top .top-logo img{height:50px}}
+body.dark .summary .note,body.dark .panel .note,body.dark .legal .note,body.dark .pcard .note,body.dark .balance .note,body.dark .list .note,body.dark .aboutc .note,body.dark .soc .note{color:var(--mut)}
