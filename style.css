@@ -331,3 +331,31 @@ body.dark .pimg{background:#e9efe9}
 body.dark .legal,body.dark .panel{color:var(--tx)}
 @media (min-width:900px){body.dark #app{box-shadow:0 0 40px rgba(0,0,0,.45)}body.dark #top .top-logo img{height:50px}}
 body.dark .summary .note,body.dark .panel .note,body.dark .legal .note,body.dark .pcard .note,body.dark .balance .note,body.dark .list .note,body.dark .aboutc .note,body.dark .soc .note{color:var(--mut)}
+
+/* ================= Qarışıq tema: tünd yaşıl #0B3224 + açıq fon ================= */
+body.mix{--g:#0B3224;--gd:#0B3224;--gl:#e3eee7;--ga:#52e05f;--dk:#0B3224;--bg:#f1f5f2;background:#d9e3dc}
+body.mix .top,body.mix .topbar,body.mix #nav{background:var(--dk);box-shadow:none;border-color:rgba(255,255,255,.08)}
+body.mix .top-logo img{background:#fff;border-radius:12px;height:50px}
+body.mix .search{background:#fff}
+body.mix .topbar h1{color:#fff}
+body.mix .icon-btn{color:#fff}
+body.mix .icon-btn:active{background:rgba(255,255,255,.12)}
+body.mix #nav a{color:#9db8a9}
+body.mix #nav a.on{color:var(--ga)}
+body.mix #nav a:hover{background:rgba(255,255,255,.08)}
+body.mix .btn-o{background:#fff;color:var(--g)}
+body.mix .tabs{background:#dde7e0}
+body.mix .tabs button.on{color:var(--g)}
+body.mix .field input:focus,body.mix .field select:focus,body.mix .inp:focus{border-color:#1f7a55}
+body.mix .spin{border-color:#cfe0d5;border-top-color:var(--g)}
+body.mix .cat .ci{background:var(--gl);color:var(--g)}
+body.mix .eye{color:var(--mut)}
+@media (min-width:900px){body.mix{background:#0B3224}body.mix #app{box-shadow:0 0 40px rgba(0,0,0,.35)}}
+
+/* Daha açıq yaşıl çalar + rəngli kateqoriya ikonları */
+body.mix{--g:#1a7a54;--gd:#14573c;--dk:#14573c;--gl:#e6f1ea}
+body.mix .cat .ci{width:64px;height:64px;background:#f1f6f3;box-shadow:inset 0 0 0 1px rgba(20,87,60,.08)}
+body.mix .cat .ci svg{display:block}
+.cat .cic{display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.12))}
+body.mix .cat{padding:14px 6px 12px}
+@media (min-width:900px){body.mix{background:#14573c}body.mix .cat .ci{width:72px;height:72px}}

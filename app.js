@@ -55,7 +55,7 @@ const cartCount = () => cartGet().reduce((s, x) => s + x.qty, 0);
 
 function renderNav() {
   const n = cartCount();
-  const items = [['#/', 'Əsas', 'home', 'home'], ['#/cats', 'Kateqoriyalar', 'grid', 'cats'], ['#/cart', 'Səbət', 'cart', 'cart'], ['#/contact', 'Əlaqə', 'chat', 'contact'], ['#/cabinet', 'Kabinet', 'user', 'cabinet']];
+  const items = [['#/', 'Əsas', 'home', 'home'], ['#/cats', 'Kateqoriyalar', 'grid', 'cats'], ['#/cart', 'Səbət', 'cart', 'cart'], ['#/contact', 'Əlaqə', 'phone', 'contact'], ['#/cabinet', 'Kabinet', 'user', 'cabinet']];
   const act = navKey(curName);
   $nav.innerHTML = items.map(([h, t, ic, k]) =>
     `<a href="${h}" class="${act === k ? 'on' : ''}">${icon(ic, 24)}<span>${t}</span>${k === 'cart' && n ? `<span class="badge">${n}</span>` : ''}</a>`).join('');
@@ -210,7 +210,7 @@ async function renderCats(token) {
   $view.innerHTML = topbar('Kateqoriyalar') + '<div class="sentinel"><div class="spin"></div></div>';
   const cats = await getCats(); if (token !== routeToken) return;
   $view.innerHTML = topbar('Kateqoriyalar') + `<div class="cats">${cats.map(c =>
-    `<a class="cat" href="#/cat/${c.slug}"><span class="ci">${icon(c.icon, 32)}</span><span class="cn">${esc(c.name)}</span></a>`).join('')}</div>`;
+    `<a class="cat" href="#/cat/${c.slug}"><span class="ci">${cicon(c.icon, 50)}</span><span class="cn">${esc(c.name)}</span></a>`).join('')}</div>`;
 }
 async function renderCat(token, slug) {
   const cats = await getCats(); if (token !== routeToken) return;
