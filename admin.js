@@ -96,6 +96,10 @@ function pForm(p) {
   const v = k => esc(p && p[k] != null ? p[k] : '');
   modal(`<h2>${p ? 'Məhsulu redaktə et' : 'Yeni məhsul'}</h2><form class="form" id="pf" style="padding:0">
     <div class="field"><label>Ad *</label><input name="name" required value="${v('name')}"></div>
+    <div class="calc"><b>Qiymət hesablayıcı</b><small>Satıcıdan aldığınız qiyməti və öz əlavə faizinizi yazın, satış qiyməti avtomatik çıxacaq. Alış qiyməti saxlanmır, müştəri görmür.</small>
+    <div class="two"><div class="field"><label>Alış qiyməti (₼)</label><input id="c_cost" type="number" step="0.01" min="0" inputmode="decimal"></div>
+    <div class="field"><label>Mənim faizim (%)</label><input id="c_pct" type="number" step="0.1" min="0" inputmode="decimal" value="10"></div></div>
+    <div id="c_res" class="hint"></div></div>
     <div class="two"><div class="field"><label>Qiymət (₼) *</label><input name="price" type="number" step="0.01" min="0" required value="${v('price')}"></div>
     <div class="field"><label>Köhnə qiymət (endirim)</label><input name="old_price" type="number" step="0.01" min="0" value="${v('old_price')}"></div></div>
     <div class="two"><div class="field"><label>Kod (boş = avtomatik)</label><input name="code" value="${v('code')}"></div>
@@ -107,9 +111,19 @@ function pForm(p) {
     <label class="cb"><input type="checkbox" name="is_active" ${!p || p.is_active ? 'checked' : ''}> Saytda göstər</label>
     <div class="field"><label>Şəkillər (maks. 8)</label><div class="thumbs" id="thumbs"></div>
       <label class="btn btn-o" style="margin-top:8px">${icon('plus', 18)} Şəkil əlavə et<input type="file" id="pfile" accept="image/*" multiple hidden></label></div>
-    <div class="note">Müştəriyə bu parolu bildirin və Kabinet → Parolu dəyiş bölməsində öz parolunu qoymasını deyin.</div><div id="pmsg"></div>
+    <div id="pmsg"></div>
     <div class="two"><button type="button" class="btn btn-grey btn-lg" data-a="close">Ləğv et</button><button class="btn btn-g btn-lg">Yadda saxla</button></div></form>`);
   drawThumbs();
+  const cost = $('#c_cost'), pct = $('#c_pct'), pr = $('#pf [name=price]'), res = $('#c_res');
+  const m2 = n => (Math.round(n * 100) / 100).toFixed(2);
+  const info = () => { const c = parseFloat(cost.value), x = parseFloat(pr.value);
+    if (!(c >= 0) || cost.value === '') { res.textContent = ''; return; }
+    if (!(x >= 0)) { res.textContent = ''; return; }
+    const gain = x - c; res.innerHTML = `Satış: <b>${m2(x)} ₼</b> · Qazancınız: <b>${m2(gain)} ₼</b>${c > 0 ? ` (${m2(gain / c * 100)}%)` : ''}`; };
+  const calc = () => { const c = parseFloat(cost.value), k = parseFloat(pct.value) || 0;
+    if (!(c >= 0) || cost.value === '') { res.textContent = ''; return; }
+    pr.value = m2(c * (1 + k / 100)); info(); };
+  cost.oninput = calc; pct.oninput = calc; pr.oninput = info;
   $('#pfile').onchange = async e => {
     const files = Array.from(e.target.files).slice(0, 8 - FORM_IMGS.length); if (!files.length) return;
     $('#pmsg').innerHTML = '<div class="hint">Şəkillər yüklənir…</div>';
