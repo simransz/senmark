@@ -359,3 +359,10 @@ body.mix .cat .ci svg{display:block}
 .cat .cic{display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.12))}
 body.mix .cat{padding:14px 6px 12px}
 @media (min-width:900px){body.mix{background:#14573c}body.mix .cat .ci{width:72px;height:72px}}
+
+/* Kateqoriya ikonları: tünd yaşıl dairə + qızılı halqa + ağ ikon */
+body.mix .cat .ci{width:60px;height:60px;margin:3px 0 2px;background:var(--dk);color:#fff;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #d9a100}
+body.mix .cat .ci i{font-size:30px;line-height:1;display:block}
+body.mix .cat .ci svg{width:30px;height:30px;filter:none}
+body.mix .cat:active .ci{background:var(--g)}
+@media (min-width:900px){body.mix .cat .ci{width:68px;height:68px}body.mix .cat .ci i{font-size:34px}body.mix .cat .ci svg{width:34px;height:34px}}

@@ -210,7 +210,7 @@ async function renderCats(token) {
   $view.innerHTML = topbar('Kateqoriyalar') + '<div class="sentinel"><div class="spin"></div></div>';
   const cats = await getCats(); if (token !== routeToken) return;
   $view.innerHTML = topbar('Kateqoriyalar') + `<div class="cats">${cats.map(c =>
-    `<a class="cat" href="#/cat/${c.slug}"><span class="ci">${cicon(c.icon, 50)}</span><span class="cn">${esc(c.name)}</span></a>`).join('')}</div>`;
+    `<a class="cat" href="#/cat/${c.slug}"><span class="ci">${cicon(c.icon, 30)}</span><span class="cn">${esc(c.name)}</span></a>`).join('')}</div>`;
 }
 async function renderCat(token, slug) {
   const cats = await getCats(); if (token !== routeToken) return;
