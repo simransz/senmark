@@ -545,7 +545,7 @@ async function drawCabinet(token) {
     <div class="menu">${legalLinks()}
       <button data-act="chpw">${icon('shield', 22)}Parolu dəyiş${icon('chevron', 18)}</button>
       <button data-act="delreq">${icon('trash', 22)}Hesabın silinməsini tələb et${icon('chevron', 18)}</button>
-      ${p.role === 'admin' ? `<a href="admin.html">${icon('gear', 22)}Admin panel${icon('chevron', 18)}</a>` : ''}</div>`;
+      ${['admin', 'seller', 'warehouse'].includes(p.role) ? `<a href="admin.html">${icon('gear', 22)}Admin panel${icon('chevron', 18)}</a>` : ''}</div>`;
   cabData.token = token;
   try {
     const [tx, od] = await Promise.all([
