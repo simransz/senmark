@@ -116,21 +116,30 @@ const CICONS = {
   ring: '<circle cx="12" cy="15" r="5.5"/><path d="M9.5 6.5h5l1.5 2.2-4 4-4-4z"/><path d="M8 8.7h8"/>',
   racket: '<ellipse cx="9" cy="9" rx="5" ry="6.5" transform="rotate(-45 9 9)"/><path d="M13.5 13.5 20 20M6 6l6 6M10 5l5 5"/><circle cx="19" cy="6" r="1.6"/>'
 };
-const cicon = (n, s = 30) => /^ti-/.test(n || '')
+const cicon = (n, s = 30) => (window.CATIMG && window.CATIMG[n])
+  ? `<img class="cim" src="${window.CATIMG[n]}" alt="" loading="lazy">`
+  : /^ti-/.test(n || '')
   ? `<i class="ti ${esc(n)}" aria-hidden="true"></i>`
   : CICONS[n]
     ? `<svg class="cic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CICONS[n]}</svg>`
     : icon(n, s);
 const DEFAULT_CATS = [
-  { slug: 'ev-ve-yasam', name: 'Ev və yaşam', icon: 'ti-home' }, { slug: 'xidmetler', name: 'Xidmətlər', icon: 'ti-headset' },
-  { slug: 'moda', name: 'Geyim', icon: 'dress' }, { slug: 'elektronika', name: 'Elektronika', icon: 'phone2' },
-  { slug: 'zerif-dadlar', name: 'Zərif dadlar', icon: 'ti-cake' }, { slug: 'usaq-dunyasi', name: 'Uşaq dünyası', icon: 'ti-baby-carriage' },
-  { slug: 'gul-dunyasi', name: 'Gül dünyası', icon: 'ti-plant-2' }, { slug: 'aksessuar', name: 'Aksessuar və bəzək əşyaları', icon: 'ring' },
-  { slug: 'idman-hobbi', name: 'İdman və hobbi', icon: 'racket' }, { slug: 'kitab-ofis', name: 'Kitab və ofis', icon: 'ti-book' },
-  { slug: 'hediyyelik', name: 'Hədiyyəlik', icon: 'ti-gift' }, { slug: 'avto', name: 'Avtomobil', icon: 'ti-car-suv' },
-  { slug: 'portret-keramika', name: 'Portret və keramika', icon: 'ti-palette' },
-  { slug: 'dasinmaz-emlak', name: 'Daşınmaz əmlak', icon: 'ti-building-skyscraper' },
-  { slug: 'diger', name: 'Digər', icon: 'ti-category' }
+  { slug: 'ev-ve-yasam', name: 'Ev və yaşam', icon: 'ci_ev' },
+  { slug: 'xidmetler', name: 'Xidmətlər və Biznes', icon: 'ci_xidmet' },
+  { slug: 'moda', name: 'Geyim', icon: 'ci_geyim' },
+  { slug: 'elektronika', name: 'Elektronika', icon: 'ci_elektronika' },
+  { slug: 'zerif-dadlar', name: 'Zərif dadlar', icon: 'ci_dad' },
+  { slug: 'usaq-dunyasi', name: 'Uşaq dünyası', icon: 'ci_usaq' },
+  { slug: 'gul-dunyasi', name: 'Gül dünyası', icon: 'ci_gul' },
+  { slug: 'aksessuar', name: 'Aksessuar və bəzək əşyaları', icon: 'ci_aks' },
+  { slug: 'idman-hobbi', name: 'İdman və hobbi', icon: 'ci_idman' },
+  { slug: 'kitab-ofis', name: 'Kitab və ofis', icon: 'ci_kitab' },
+  { slug: 'hediyyelik', name: 'Hədiyyəlik', icon: 'ci_hed' },
+  { slug: 'avto', name: 'Avtomobil', icon: 'ci_avto' },
+  { slug: 'portret-keramika', name: 'Əl işi və sənət', icon: 'ci_sen' },
+  { slug: 'dasinmaz-emlak', name: 'Daşınmaz əmlak', icon: 'ci_emlak' },
+  { slug: 'etirler', name: 'Ətirlər', icon: 'ci_etir' },
+  { slug: 'diger', name: 'Digər', icon: 'ci_diger' }
 ];
 const DEFAULT_BANNERS = [
   { title: 'Premium məhsullar', subtitle: 'Seçilmiş keyfiyyət', icon: 'crown', color: '#0B3224', link: '#/list/premium' },

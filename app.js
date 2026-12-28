@@ -209,8 +209,10 @@ async function getCats() {
 async function renderCats(token) {
   $view.innerHTML = topbar('Kateqoriyalar') + '<div class="sentinel"><div class="spin"></div></div>';
   const cats = await getCats(); if (token !== routeToken) return;
-  $view.innerHTML = topbar('Kateqoriyalar') + `<div class="cats">${cats.map(c =>
-    `<a class="cat" href="#/cat/${c.slug}"><span class="ci">${cicon(c.icon, 30)}</span><span class="cn">${esc(c.name)}</span></a>`).join('')}</div>`;
+  const PIC = window.CATPIC || {};
+  $view.innerHTML = topbar('Kateqoriyalar') + `<div class="cats catsp">${cats.map(c => PIC[c.slug]
+    ? `<a class="cat catpic" href="#/cat/${c.slug}" aria-label="${esc(c.name)}"><img src="${PIC[c.slug]}" alt="${esc(c.name)}"></a>`
+    : `<a class="cat" href="#/cat/${c.slug}"><span class="ci">${cicon(c.icon, 30)}</span><span class="cn">${esc(c.name)}</span></a>`).join('')}</div>`;
 }
 async function renderCat(token, slug) {
   const cats = await getCats(); if (token !== routeToken) return;

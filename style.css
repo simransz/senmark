@@ -366,3 +366,19 @@ body.mix .cat .ci i{font-size:30px;line-height:1;display:block}
 body.mix .cat .ci svg{width:30px;height:30px;filter:none}
 body.mix .cat:active .ci{background:var(--g)}
 @media (min-width:900px){body.mix .cat .ci{width:68px;height:68px}body.mix .cat .ci i{font-size:34px}body.mix .cat .ci svg{width:34px;height:34px}}
+
+/* kateqoriya ikonları: şəkil üslubu */
+body.mix .cat .ci,.cat .ci{width:68px;height:68px;border-radius:0;background:none;box-shadow:none;margin:0}
+body.mix .cat:active .ci{background:none}
+.cat .ci img.cim{width:68px;height:68px;object-fit:contain;display:block;filter:drop-shadow(0 2px 2px rgba(11,50,36,.22))}
+.cat{min-height:116px;box-shadow:0 2px 6px rgba(20,87,60,.12);border:1px solid #e3ece6}
+.cat .cn{font-size:12.5px;font-weight:600}
+@media (min-width:900px){body.mix .cat .ci,.cat .ci{width:76px;height:76px}.cat .ci img.cim{width:76px;height:76px}}
+
+/* kateqoriya kartları: hazır şəkil */
+.v-cats{background:#fff;min-height:100vh}
+.cats.catsp{grid-template-columns:repeat(2,1fr);gap:6px;padding:10px 10px 20px;background:#fff}
+body .cat.catpic{background:none;box-shadow:none;border:0;padding:0;min-height:0;display:block;border-radius:0;transition:transform .12s}
+body .cat.catpic:active{transform:scale(.97);background:none}
+.cat.catpic img{width:100%;height:auto;display:block}
+@media (min-width:900px){.cats.catsp{grid-template-columns:repeat(4,1fr);max-width:1100px;margin:0 auto;gap:12px;padding:24px}}
