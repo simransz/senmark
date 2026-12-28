@@ -27,8 +27,10 @@ function loginView(msg = '') {
     <form class="form" id="lf"><h2 style="margin:0;text-align:center">Admin giriş</h2>${msg ? `<div class="err">${esc(msg)}</div>` : ''}
     <div class="field"><label>Telefon</label><input name="ph" type="tel" required placeholder="0XX XXX XX XX"></div>
     <div class="field"><label>Parol</label><input name="pw" type="password" required></div>
+    <label class="cb"><input type="checkbox" id="showpw"> Parolu göstər</label>
     <button class="btn btn-g btn-lg">Daxil ol</button>
     <a href="./" class="note" style="text-align:center">← Sayta qayıt</a></form>`;
+  $('#showpw').onchange = e => { $('#lf').pw.type = e.target.checked ? 'text' : 'password'; };
   $('#lf').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target), ph = normPhone(f.get('ph'));
     if (!ph) return loginView('Nömrə düzgün deyil');
