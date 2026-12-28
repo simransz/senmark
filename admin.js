@@ -1,7 +1,7 @@
 /* Senmark — Admin paneli */
 const A = $('#app');
 let CATS = [], tab = 'stats', ORD_FILTER = 'all', SUP = [], ROLE = 'user', TABS = [];
-const ALL_TABS = [['stats', 'Panel', 'admin'], ['products', 'Məhsullar', 'admin'], ['stock', 'Anbar', 'admin,warehouse'], ['orders', 'Sifarişlər', 'admin,seller'], ['sale', 'Satış', 'admin,seller'], ['customers', 'Müştərilər', 'admin'], ['suppliers', 'Mağazalar', 'admin'], ['banners', 'Bannerlər', 'admin'], ['log', 'Jurnal', 'admin'], ['settings', 'Parametrlər', 'admin']];
+const ALL_TABS = [['stats', 'Panel', 'admin'], ['products', 'Məhsullar', 'admin,warehouse'], ['stock', 'Anbar', 'admin,warehouse'], ['orders', 'Sifarişlər', 'admin,seller,warehouse'], ['sale', 'Satış', 'admin,seller'], ['wallet', 'Balans', 'seller'], ['team', 'Komanda', 'seller'], ['sellers', 'Satıcılar', 'admin'], ['customers', 'Müştərilər', 'admin'], ['suppliers', 'Mağazalar', 'admin'], ['banners', 'Bannerlər', 'admin'], ['log', 'Jurnal', 'admin'], ['settings', 'Parametrlər', 'admin']];
 const ROLE_LABEL = { admin: 'Admin', seller: 'Satıcı', warehouse: 'Anbardar', user: 'Müştəri' };
 const START_TAB = { admin: 'stats', seller: 'sale', warehouse: 'stock' };
 const ACT = {};
@@ -19,7 +19,7 @@ async function init() {
   const { data: role } = await sb.rpc('sm_my_role'); ROLE = role || 'user';
   if (!START_TAB[ROLE]) return loginView('Bu hesabın panelə girmək icazəsi yoxdur.');
   TABS = ALL_TABS.filter(t => t[2].split(',').includes(ROLE)); tab = START_TAB[ROLE];
-  if (ROLE === 'admin') { const { data } = await sb.from('sm_categories').select('*').order('sort'); CATS = data || []; }
+  if (ROLE === 'admin' || ROLE === 'warehouse') { const { data } = await sb.from('sm_categories').select('*').order('sort'); CATS = data || []; }
   shell();
 }
 function loginView(msg = '') {
@@ -48,7 +48,7 @@ ACT.site = () => { location.href = './'; };
 ACT.out = async () => { await sb.auth.signOut(); loginView(); };
 ACT.tab = el => { tab = el.dataset.k; $$('.atabs button').forEach(b => b.classList.toggle('on', b.dataset.k === tab)); show(); };
 function show() {
-  const f = { stats: vStats, products: vProducts, stock: vStock, orders: vOrders, sale: vSale, customers: vCustomers, suppliers: vSuppliers, banners: vBanners, log: vLog, settings: vSettings }[tab];
+  const f = { stats: vStats, products: vProducts, stock: vStock, orders: vOrders, sale: vSale, wallet: vWallet, team: vTeam, sellers: vSellers, customers: vCustomers, suppliers: vSuppliers, banners: vBanners, log: vLog, settings: vSettings }[tab];
   $('#pane').innerHTML = spin; f().catch(e => { $('#pane').innerHTML = `<div class="err" style="margin:12px">${esc(errMsg(e))}</div>`; });
 }
 function modal(html) {
@@ -60,10 +60,14 @@ ACT.close = closeModal;
 
 /* ---------- Panel ---------- */
 async function vStats() {
-  const [{ data: s, error }, { data: recent }] = await Promise.all([sb.rpc('sm_stats'), sb.from('sm_orders').select('*').order('created_at', { ascending: false }).limit(5)]);
+  const [{ data: s, error }, { data: recent }, { data: d }] = await Promise.all([sb.rpc('sm_stats'), sb.from('sm_orders').select('*').order('created_at', { ascending: false }).limit(5), sb.rpc('sm_daily_sales', { p_days: 14 })]);
   if (error) throw error;
   const c = (t, v) => `<div class="stat"><small>${t}</small><b>${v}</b></div>`;
-  $('#pane').innerHTML = `<div class="cards">${c('Yeni sifarişlər', s.orders_new)}${c('Bu gün sifariş', s.orders_today)}${c('Ümumi sifariş', s.orders_total)}${c('Aktiv məhsul', s.products)}
+  const dd = d || { days: [] };
+  const daily = `<div class="cards">${c('Bu gün satış (' + (dd.today_orders || 0) + ' sifariş)', fmt(dd.today_total))}${c('Senmark balansı', fmt(dd.balance))}${c('Bu gün satıcı haqqı', fmt(dd.today_comm))}${c('Satıcılara borc', fmt(dd.sellers_owed))}</div>
+    <div class="sec-title"><h2>Günlük satış</h2></div><div class="list">${(dd.days || []).map(x => `<div class="li"><span class="grow"><b>${x.day.split('-').reverse().join('.')}</b><small>${x.orders} sifariş · satıcı haqqı ${fmt(x.comm)}</small></span><b>${fmt(x.total)}</b></div>`).join('') || '<div class="li">Hələ satış yoxdur</div>'}</div>
+    <div class="sec-title"><h2>Ümumi göstəricilər</h2></div>`;
+  $('#pane').innerHTML = daily + `<div class="cards">${c('Yeni sifarişlər', s.orders_new)}${c('Bu gün sifariş', s.orders_today)}${c('Ümumi sifariş', s.orders_total)}${c('Aktiv məhsul', s.products)}
     ${c('Satış (ümumi)', fmt(s.revenue_total))}${c('Satış (bu ay)', fmt(s.revenue_month))}${c('Müştəri', s.customers)}${c('Verilmiş bonus', fmtS(s.sencoin_issued))}
     <div class="stat" style="grid-column:span 2"><small>Müştərilərdəki aktiv Sencoin (öhdəlik)</small><b>${fmtS(s.sencoin_balance)} ≈ ${fmt(s.sencoin_balance * S.sencoin_rate)}</b></div></div>
     <div class="sec-title"><h2>Son sifarişlər</h2></div>${(recent || []).map(orderCard).join('') || '<div class="empty">Sifariş yoxdur</div>'}
@@ -80,7 +84,7 @@ async function vProducts() {
 async function loadP() {
   let q = sb.from('sm_products').select('*, category:sm_categories(name)').order('created_at', { ascending: false }).limit(100);
   const t = clean(PQ); if (t) q = q.or(`name.ilike.%${t}%,code.ilike.%${t}%`);
-  const [{ data, error }, { data: cs }] = await Promise.all([q, sb.from('sm_product_costs').select('product_id,cost')]); const box = $('#plist'); if (!box) return;
+  const [{ data, error }, { data: cs }] = await Promise.all([q, ROLE === 'admin' ? sb.from('sm_product_costs').select('product_id,cost') : Promise.resolve({ data: [] })]); const box = $('#plist'); if (!box) return;
   if (error) { box.innerHTML = `<div class="err" style="margin:12px">${esc(error.message)}</div>`; return; }
   const COST = {}; (cs || []).forEach(c => COST[c.product_id] = c.cost);
   window.PL = {}; (data || []).forEach(p => PL[p.id] = p);
@@ -88,9 +92,9 @@ async function loadP() {
     <div class="grow"><b>${esc(p.name)}</b><small>${esc(p.code)} · ${esc(p.category ? p.category.name : '—')} · ${icon('eye', 12)} ${p.views}</small><b style="color:var(--gd)">${fmt(p.price)}</b>${COST[p.id] != null ? ` <small style="display:inline">· alış ${fmt(COST[p.id])} · qazanc <b>${fmt(p.price - COST[p.id])}</b></small>` : ''} <span class="chip ${p.status}">${STATUS_LABEL[p.status]}</span> <span class="chip order_only">Qalıq: ${p.stock}</span>${p.is_active ? '' : ' <span class="chip sold_out">Gizli</span>'}${p.is_premium ? ' <span class="chip order_only">Premium</span>' : ''}</div></div>
     <div class="acts"><button class="btn btn-o" data-a="pedit" data-id="${p.id}">${icon('edit', 16)} Redaktə</button><button class="btn btn-grey" data-a="ptoggle" data-id="${p.id}">${p.is_active ? 'Gizlət' : 'Göstər'}</button><button class="btn btn-red" data-a="pdel" data-id="${p.id}">${icon('trash', 16)}</button></div></div>`).join('') || '<div class="empty">Məhsul tapılmadı</div>';
 }
-async function loadSup() { const { data } = await sb.from('sm_suppliers').select('*').order('name'); SUP = data || []; }
+async function loadSup() { if (ROLE !== 'admin') { SUP = []; return; } const { data } = await sb.from('sm_suppliers').select('*').order('name'); SUP = data || []; }
 ACT.pnew = async () => { await loadSup(); pForm(null, null); };
-ACT.pedit = async el => { const p = PL[el.dataset.id]; await loadSup(); const { data: cr } = await sb.from('sm_product_costs').select('*').eq('product_id', p.id).maybeSingle(); pForm(p, cr); };
+ACT.pedit = async el => { const p = PL[el.dataset.id]; await loadSup(); const cr = ROLE === 'admin' ? (await sb.from('sm_product_costs').select('*').eq('product_id', p.id).maybeSingle()).data : null; pForm(p, cr); };
 ACT.ptoggle = async el => { const p = PL[el.dataset.id]; const { error } = await sb.from('sm_products').update({ is_active: !p.is_active }).eq('id', p.id); if (error) toast(error.message); loadP(); };
 ACT.pdel = async el => {
   if (!confirm('Məhsul həmişəlik silinsin?')) return;
@@ -101,15 +105,16 @@ let FORM_IMGS = [];
 function pForm(p, cr) {
   FORM_IMGS = p ? [...(p.images || [])] : [];
   const v = k => esc(p && p[k] != null ? p[k] : '');
+  const ADM = ROLE === 'admin';
   const pct0 = p && cr && cr.cost > 0 ? Math.round((p.price / cr.cost - 1) * 1000) / 10 : 10;
   modal(`<h2>${p ? 'Məhsulu redaktə et' : 'Yeni məhsul'}</h2><form class="form" id="pf2" style="padding:0">
     <div class="field"><label>Ad *</label><input name="name" required value="${v('name')}"></div>
-    <div class="calc"><b>Alış və qiymət hesablayıcı</b><small>Mağazanı seçin və onun öz qiymətini yazın. Razılaşdığınız endirim avtomatik çıxılır, üstünə öz faizinizi qoyub satış qiymətini alırsınız. Alış qiyməti yalnız adminə görünür.</small>
+    ${ADM ? `<div class="calc"><b>Alış və qiymət hesablayıcı</b><small>Mağazanı seçin və onun öz qiymətini yazın. Razılaşdığınız endirim avtomatik çıxılır, üstünə öz faizinizi qoyub satış qiymətini alırsınız. Alış qiyməti yalnız adminə görünür.</small>
     <div class="field"><label>Mağaza</label><select id="c_sup" name="supplier_id"><option value="" data-d="0">— seçilməyib —</option>${SUP.filter(x => x.is_active || (cr && cr.supplier_id === x.id)).map(x => `<option value="${x.id}" data-d="${x.discount_pct}" ${cr && cr.supplier_id === x.id ? 'selected' : ''}>${esc(x.name)} (−${x.discount_pct}%)</option>`).join('')}</select></div>
     <div class="two"><div class="field"><label>Mağazanın öz qiyməti (₼)</label><input id="c_ret" name="supplier_price" type="number" step="0.01" min="0" inputmode="decimal" value="${cr && cr.supplier_price != null ? cr.supplier_price : ''}"></div>
     <div class="field"><label>Mənə alış qiyməti (₼)</label><input id="c_cost" name="cost" type="number" step="0.01" min="0" inputmode="decimal" value="${cr ? cr.cost : ''}"></div></div>
     <div class="two"><div class="field"><label>Mənim faizim (%)</label><input id="c_pct" type="number" step="0.1" min="0" inputmode="decimal" value="${pct0}"></div><div></div></div>
-    <div id="c_res" class="hint"></div></div>
+    <div id="c_res" class="hint"></div></div>` : ''}
     <div class="two"><div class="field"><label>Satış qiyməti (₼) *</label><input name="price" type="number" step="0.01" min="0" required value="${v('price')}"></div>
     <div class="field"><label>Köhnə qiymət (endirim)</label><input name="old_price" type="number" step="0.01" min="0" value="${v('old_price')}"></div></div>
     <div class="two"><div class="field"><label>Kod (boş = avtomatik)</label><input name="code" value="${v('code')}"></div>
@@ -126,6 +131,7 @@ function pForm(p, cr) {
     <div id="pmsg"></div>
     <div class="two"><button type="button" class="btn btn-grey btn-lg" data-a="close">Ləğv et</button><button class="btn btn-g btn-lg">Yadda saxla</button></div></form>`);
   drawThumbs();
+  if (ADM) {
   const sup = $('#c_sup'), ret = $('#c_ret'), cost = $('#c_cost'), pct = $('#c_pct'), pr = $('#pf2 [name=price]'), res = $('#c_res');
   const m2 = n => (Math.round(n * 100) / 100).toFixed(2);
   const disc = () => parseFloat(sup.selectedOptions[0] && sup.selectedOptions[0].dataset.d) || 0;
@@ -137,6 +143,7 @@ function pForm(p, cr) {
   const fromRet = () => { const r = parseFloat(ret.value);
     if (ret.value !== '' && r >= 0) { cost.value = m2(r * (1 - disc() / 100)); toPrice(); } else info(); };
   sup.onchange = fromRet; ret.oninput = fromRet; cost.oninput = toPrice; pct.oninput = toPrice; pr.oninput = info; info();
+  }
   $('#pfile').onchange = async e => {
     const files = Array.from(e.target.files).slice(0, 8 - FORM_IMGS.length); if (!files.length) return;
     $('#pmsg').innerHTML = '<div class="hint">Şəkillər yüklənir…</div>';
@@ -152,7 +159,8 @@ function pForm(p, cr) {
     const r1 = p ? await sb.from('sm_products').update(row).eq('id', p.id).select('id').single() : await sb.from('sm_products').insert(row).select('id').single();
     if (r1.error) { $('#pmsg').innerHTML = `<div class="err">${esc(/duplicate/i.test(r1.error.message) ? 'Bu kod artıq istifadə olunub' : r1.error.message)}</div>`; return; }
     const pid = r1.data.id, cv = f.get('cost');
-    if (cv !== '' && cv != null) {
+    if (!ADM) { /* anbardar alış qiymətinə toxunmur */ }
+    else if (cv !== '' && cv != null) {
       const { error: e2 } = await sb.from('sm_product_costs').upsert({ product_id: pid, supplier_id: parseInt(f.get('supplier_id')) || null, supplier_price: f.get('supplier_price') !== '' ? parseFloat(f.get('supplier_price')) : null, cost: parseFloat(cv) });
       if (e2) { $('#pmsg').innerHTML = `<div class="err">Məhsul yadda qaldı, amma alış qiyməti yazılmadı: ${esc(e2.message)}</div>`; return; }
     } else if (p && cr) { await sb.from('sm_product_costs').delete().eq('product_id', pid); }
@@ -189,9 +197,9 @@ function orderCard(o) {
     ${items ? `<div style="margin-top:6px;font-size:13.5px">${items}</div>` : ''}${o.note ? `<small>${esc(o.note)}</small>` : ''}
     ${o.staff_name ? `<small>Qeyd edən: ${esc(o.staff_name)}</small>` : ''}
     ${o.sencoin_used > 0 ? `<small>Sencoin ilə ödəniş: ${fmtS(o.sencoin_used)}</small>` : ''}${o.bonus_sencoin > 0 ? `<small>Verilən bonus: ${fmtS(o.bonus_sencoin)}</small>` : ''}
-    ${ROLE !== 'admin' ? '' : `<div class="acts">${o.status === 'new' ? `<button class="btn btn-o" data-a="ost" data-id="${o.id}" data-s="confirmed">Təsdiqlə</button>` : ''}
+    ${!['admin','seller'].includes(ROLE) ? '' : `<div class="acts">${o.status === 'new' ? `<button class="btn btn-o" data-a="ost" data-id="${o.id}" data-s="confirmed">Təsdiqlə</button>` : ''}
     ${o.status !== 'completed' && o.status !== 'cancelled' ? `<button class="btn btn-g" data-a="ost" data-id="${o.id}" data-s="completed">Tamamla + bonus</button><button class="btn btn-red" data-a="ost" data-id="${o.id}" data-s="cancelled">Ləğv</button>` : ''}
-    ${o.status === 'completed' || o.status === 'cancelled' ? `<button class="btn btn-grey" data-a="ost" data-id="${o.id}" data-s="new">Yenidən aç</button>` : ''}</div>`}</div>`;
+    ${ROLE === 'admin' && (o.status === 'completed' || o.status === 'cancelled') ? `<button class="btn btn-grey" data-a="ost" data-id="${o.id}" data-s="new">Yenidən aç</button>` : ''}</div>`}</div>`;
 }
 let ORDERS = [];
 async function vOrders() {
@@ -452,5 +460,93 @@ async function vSettings() {
     if (!error) await loadSettings();
   };
 }
+
+/* ---------- Satıcı: balans, pul çıxarma ---------- */
+const PAY_WA = '994509916655';
+const TXK = { sale: 'Satış faizi', referral: 'Komanda faizi', reverse: 'Geri qaytarma', payout: 'Ödəniş', adjust: 'Düzəliş' };
+const POST = { pending: 'Gözləyir', paid: 'Köçürüldü', rejected: 'Rədd edildi' };
+async function vWallet() {
+  const { data: m, error } = await sb.rpc('sm_seller_me'); if (error) throw error;
+  const [{ data: tx }, { data: po }] = await Promise.all([sb.from('sm_seller_tx').select('*').order('created_at', { ascending: false }).limit(30), sb.from('sm_payouts').select('*').order('created_at', { ascending: false }).limit(10)]);
+  const c = (t, v) => `<div class="stat"><small>${t}</small><b>${v}</b></div>`;
+  window.WM = m;
+  $('#pane').innerHTML = `<div class="cards">${c('Balansım', fmt(m.balance))}${c('Çıxarıla bilər', fmt(m.available))}${c('Bu ay satışım', fmt(m.month_sales))}${c('Faizim', m.pct + '%')}</div>
+    <form class="form" id="pof"><h3 style="margin:0">Pul çıxar</h3>
+    <div class="field"><label>Kart nömrəsi və ya hesab</label><input name="card" required value="${esc(m.card || '')}" placeholder="4169 XXXX XXXX XXXX"></div>
+    <div class="field"><label>Məbləğ (₼)</label><input name="amt" type="number" step="0.01" min="0.01" max="${m.available}" required inputmode="decimal"></div><div id="pomsg"></div>
+    <button class="btn btn-g btn-lg">Sorğu göndər</button><small class="note">Sorğu göndərəndən sonra hazır mesaj WhatsApp-da açılacaq. Admin köçürəndən sonra məbləğ balansınızdan silinir.</small></form>
+    <div class="sec-title"><h2>Çıxarma sorğularım</h2></div><div class="list">${(po || []).map(x => `<div class="li"><span class="grow"><b>№${x.id} · ${fmt(x.amount)}</b><small>${fmtDate(x.created_at)}</small></span><span class="chip ${x.status === 'paid' ? 'available' : x.status === 'rejected' ? 'sold_out' : 'order_only'}">${POST[x.status]}</span></div>`).join('') || '<div class="li">Sorğu yoxdur</div>'}</div>
+    <div class="sec-title"><h2>Əməliyyatlar</h2></div><div class="list">${(tx || []).map(x => `<div class="li"><span class="grow"><b>${TXK[x.kind] || x.kind}</b><small>${esc(x.note || '')} · ${fmtDate(x.created_at)}</small></span><b class="${x.amount >= 0 ? 'plus' : 'minus'}">${x.amount >= 0 ? '+' : ''}${fmt(x.amount)}</b></div>`).join('') || '<div class="li">Hələ əməliyyat yoxdur</div>'}</div>`;
+}
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'pof') return; e.preventDefault(); const f = new FormData(e.target);
+  const amt = parseFloat(f.get('amt')), card = String(f.get('card')).trim();
+  const { data, error } = await sb.rpc('sm_request_payout', { p_amount: amt, p_card: card });
+  if (error) { $('#pomsg').innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
+  const { data: { session } } = await sb.auth.getSession();
+  const { data: me } = await sb.from('sm_profiles').select('first_name,last_name,phone').eq('user_id', session.user.id).maybeSingle();
+  const nm = me ? ([me.first_name, me.last_name].join(' ').trim() || me.phone) : '';
+  const text = `Salam! Mən satıcı ${nm}${me ? ' (' + showPhone(me.phone) + ')' : ''}. Balansımdan ${amt.toFixed(2)} ₼ çıxarmaq istəyirəm.\nKart/hesab: ${card}\nSorğu №${data.id}`;
+  modal(`<h2>Sorğu göndərildi</h2><p class="note">Sorğunuz qeydə alındı. İndi mesajı adminə göndərin:</p><pre style="white-space:pre-wrap;font:inherit;background:#f3f6f4;padding:10px;border-radius:10px">${esc(text)}</pre>
+    <a class="btn btn-g btn-lg" target="_blank" href="https://wa.me/${PAY_WA}?text=${encodeURIComponent(text)}">WhatsApp-da göndər</a><button class="btn btn-grey btn-lg" data-a="close" style="margin-top:8px">Bağla</button>`);
+  vWallet();
+});
+
+/* ---------- Satıcı: komanda (referal) ---------- */
+async function vTeam() {
+  const [{ data: m }, { data: t, error }] = await Promise.all([sb.rpc('sm_seller_me'), sb.rpc('sm_my_team')]);
+  if (error) throw error;
+  $('#pane').innerHTML = `<form class="form" id="tf"><h3 style="margin:0">Komandama satıcı əlavə et</h3>
+    <p class="note">Əlavə edəcəyiniz şəxs əvvəl saytda qeydiyyatdan keçməlidir. Admin ona Satıcı rolu verəndən sonra onun hər satışından siz <b>${m ? m.ref_pct : 1}%</b> alacaqsınız.</p>
+    <div class="field"><label>Onun telefon nömrəsi</label><input name="ph" type="tel" required placeholder="0XX XXX XX XX"></div><div id="tmsg"></div>
+    <button class="btn btn-g btn-lg">Əlavə et</button></form>
+    ${m && m.referrer ? `<div class="hint" style="margin:0 12px">Sizi komandasına qoşan: <b>${esc(m.referrer)}</b></div>` : ''}
+    <div class="sec-title"><h2>Komandam</h2></div><div class="list">${(t || []).map(x => `<div class="li"><span class="grow"><b>${esc(x.name)}</b><small>${showPhone(x.phone)} · ${x.role === 'seller' ? 'Satıcı' : 'Admin rolu gözlənilir'}</small></span><span>${fmt(x.sales)}</span></div>`).join('') || '<div class="li">Hələ kimsə yoxdur</div>'}</div>`;
+}
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'tf') return; e.preventDefault();
+  const ph = normPhone(new FormData(e.target).get('ph'));
+  if (!ph) { $('#tmsg').innerHTML = '<div class="err">Nömrə düzgün deyil</div>'; return; }
+  const { data, error } = await sb.rpc('sm_add_referral', { p_phone: ph });
+  if (error) { $('#tmsg').innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
+  toast(data + ' komandanıza əlavə edildi'); vTeam();
+});
+
+/* ---------- Admin: satıcılar ---------- */
+async function vSellers() {
+  const [{ data: profs }, { data: srows }, { data: pend }] = await Promise.all([
+    sb.from('sm_profiles').select('id,first_name,last_name,phone,role').order('first_name'),
+    sb.from('sm_seller').select('*'), sb.from('sm_payouts').select('*').eq('status', 'pending').order('created_at')]);
+  const P = {}; (profs || []).forEach(p => P[p.id] = p); const S = {}; (srows || []).forEach(x => S[x.profile_id] = x);
+  const nm = p => p ? ([p.first_name, p.last_name].join(' ').trim() || p.phone) : '—';
+  window.SLP = P; window.SLS = S;
+  const sellers = (profs || []).filter(p => p.role === 'seller');
+  const pendHtml = (pend || []).map(x => `<div class="ac"><div class="h"><div class="grow"><b>${esc(nm(P[x.profile_id]))}</b><small>${fmtDate(x.created_at)} · sorğu №${x.id}</small><small>Kart/hesab: <b>${esc(x.card)}</b></small></div><b style="color:var(--gd)">${fmt(x.amount)}</b></div>
+    <div class="acts"><button class="btn btn-g" data-a="payok" data-id="${x.id}" data-amt="${x.amount}">Köçürdüm</button><button class="btn btn-red" data-a="payno" data-id="${x.id}">Rədd</button></div></div>`).join('');
+  $('#pane').innerHTML = `<div class="sec-title"><h2>Ödəniş sorğuları</h2></div>${pendHtml || '<div class="empty">Gözləyən sorğu yoxdur</div>'}
+    <div class="sec-title"><h2>Satıcılar</h2></div><div class="hint" style="margin:0 12px 10px">Satıcı yaratmaq üçün Müştərilər bölməsində həmin şəxsə "Rol" düyməsi ilə Satıcı rolu verin, sonra burada faizini təyin edin.</div>`
+    + (sellers.map(p => { const x = S[p.id] || { pct: 0, ref_pct: 1, balance: 0 };
+      return `<div class="ac"><div class="h"><div class="grow"><b>${esc(nm(p))}</b><small>${showPhone(p.phone)}</small><small>Öz faizi: <b>${x.pct}%</b> · referal faizi: <b>${x.ref_pct}%</b>${x.referrer_id ? ' · yuxarı: ' + esc(nm(P[x.referrer_id])) : ''}</small>${x.card ? `<small>Kart: ${esc(x.card)}</small>` : ''}</div><b style="color:var(--gd)">${fmt(x.balance)}</b></div>
+      <div class="acts"><button class="btn btn-o" data-a="selr" data-id="${p.id}">Faizi dəyiş</button></div></div>`; }).join('') || '<div class="empty">Satıcı yoxdur</div>');
+}
+ACT.selr = el => {
+  const id = el.dataset.id, x = SLS[id] || { pct: 0, ref_pct: 1, referrer_id: null };
+  const others = Object.values(SLP).filter(p => p.role === 'seller' && p.id !== id);
+  modal(`<h2>${esc([SLP[id].first_name, SLP[id].last_name].join(' '))}</h2><form class="form" id="slf" data-id="${id}" style="padding:0">
+    <div class="field"><label>Öz satışından faiz (%)</label><input name="pct" type="number" step="0.01" min="0" max="100" required value="${x.pct}"></div>
+    <div class="field"><label>Komandasındakı satıcıların satışından faiz (%)</label><input name="rp" type="number" step="0.01" min="0" max="100" required value="${x.ref_pct}"></div>
+    <div class="field"><label>Yuxarı satıcı (onu qoşan)</label><select name="up"><option value="">Yoxdur</option>${others.map(p => `<option value="${p.id}" ${x.referrer_id === p.id ? 'selected' : ''}>${esc([p.first_name, p.last_name].join(' '))}</option>`).join('')}</select></div><div id="slmsg"></div>
+    <div class="two"><button type="button" class="btn btn-grey btn-lg" data-a="close">Ləğv et</button><button class="btn btn-g btn-lg">Yadda saxla</button></div></form>`);
+};
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'slf') return; e.preventDefault(); const f = new FormData(e.target);
+  const { error } = await sb.rpc('sm_admin_set_seller', { p_profile: e.target.dataset.id, p_pct: parseFloat(f.get('pct')) || 0, p_ref_pct: parseFloat(f.get('rp')) || 0, p_referrer: f.get('up') || null });
+  if (error) { $('#slmsg').innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
+  closeModal(); toast('Yadda saxlandı'); vSellers();
+});
+ACT.payok = el => modal(`<h2>Ödənişi təsdiqlə</h2><p class="note"><b>${fmt(el.dataset.amt)}</b> məbləğini satıcının kartına köçürmüsünüz? Təsdiq edəndə məbləğ onun balansından silinəcək.</p>
+  <div class="two"><button class="btn btn-grey btn-lg" data-a="close">Xeyr</button><button class="btn btn-g btn-lg" data-a="payok2" data-id="${el.dataset.id}">Bəli, köçürdüm</button></div>`);
+ACT.payok2 = async el => { const { error } = await sb.rpc('sm_pay_payout', { p_id: +el.dataset.id }); closeModal(); toast(error ? error.message : 'Ödəniş qeydə alındı'); vSellers(); };
+ACT.payno = async el => { const { error } = await sb.rpc('sm_reject_payout', { p_id: +el.dataset.id }); toast(error ? error.message : 'Rədd edildi'); vSellers(); };
 
 init();
