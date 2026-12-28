@@ -209,6 +209,10 @@ async function getCats() {
 async function renderCats(token) {
   $view.innerHTML = topbar('Kateqoriyalar') + '<div class="sentinel"><div class="spin"></div></div>';
   const cats = await getCats(); if (token !== routeToken) return;
+  if (!window.CATPIC) {
+    await new Promise(res => { const s = document.createElement('script'); s.src = 'cat-photos.js'; s.onload = s.onerror = res; document.head.appendChild(s); setTimeout(res, 6000); });
+    if (token !== routeToken) return;
+  }
   const PIC = window.CATPIC || {};
   $view.innerHTML = topbar('Kateqoriyalar') + `<div class="cats catsp">${cats.map(c => PIC[c.slug]
     ? `<a class="cat catpic" href="#/cat/${c.slug}" aria-label="${esc(c.name)}"><img src="${PIC[c.slug]}" alt="${esc(c.name)}"></a>`
