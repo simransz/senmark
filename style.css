@@ -376,9 +376,10 @@ body.mix .cat:active .ci{background:none}
 @media (min-width:900px){body.mix .cat .ci,.cat .ci{width:76px;height:76px}.cat .ci img.cim{width:76px;height:76px}}
 
 /* kateqoriya kartları: hazır şəkil */
-.v-cats{background:#fff;min-height:100vh}
-.cats.catsp{grid-template-columns:repeat(2,1fr);gap:6px;padding:10px 10px 20px;background:#fff}
+.cats.catsp{grid-template-columns:repeat(2,1fr);gap:10px 14px;padding:14px 32px 26px;background:transparent}
 body .cat.catpic{background:none;box-shadow:none;border:0;padding:0;min-height:0;display:block;border-radius:0;transition:transform .12s}
 body .cat.catpic:active{transform:scale(.97);background:none}
-.cat.catpic img{width:100%;height:auto;display:block}
-@media (min-width:900px){.cats.catsp{grid-template-columns:repeat(4,1fr);max-width:1100px;margin:0 auto;gap:12px;padding:24px}}
+.cat.catpic img{width:100%;height:auto;display:block;filter:saturate(.9)}
+.v-cats,.v-cats .cats.catsp{background:#fff}
+.v-cats{min-height:100vh}
+@media (min-width:900px){.cats.catsp{grid-template-columns:repeat(4,1fr);max-width:980px;margin:0 auto;gap:14px;padding:26px}}
