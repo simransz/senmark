@@ -387,3 +387,6 @@ body .cat.catpic:active{transform:scale(.97);background:none}
 .codebox b{font-size:14px}
 .codebox .tb{display:flex;gap:8px}
 body.dark .codebox{background:#16241d;border-color:#24382d}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{background:#fff8dc;border:1px solid #f0d46a;border-radius:10px;padding:8px 10px;font-size:13px}
+.field textarea{resize:vertical}

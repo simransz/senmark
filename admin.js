@@ -1,7 +1,17 @@
 /* Senmark — Admin paneli */
 const A = $('#app');
 let CATS = [], tab = 'stats', ORD_FILTER = 'all', SUP = [], ROLE = 'user', TABS = [];
-const ALL_TABS = [['mine', 'Panel', 'seller,warehouse'], ['stats', 'Panel', 'admin'], ['products', 'Məhsullar', 'admin,warehouse'], ['stock', 'Anbar', 'admin,warehouse'], ['orders', 'Sifarişlər', 'admin,seller,warehouse'], ['sale', 'Satış', 'admin,seller'], ['mycust', 'Müştərilərim', 'seller'], ['wallet', 'Balans', 'seller'], ['team', 'Komanda', 'seller'], ['sellers', 'Satıcılar', 'admin'], ['customers', 'Müştərilər', 'admin'], ['suppliers', 'Mağazalar', 'admin'], ['banners', 'Bannerlər', 'admin'], ['log', 'Jurnal', 'admin'], ['settings', 'Parametrlər', 'admin']];
+const ALL_TABS = [['mine', 'Panel', 'seller,warehouse'], ['stats', 'Panel', 'admin'], ['products', 'Məhsullar', 'admin,warehouse'], ['stock', 'Anbar', 'admin,warehouse'], ['orders', 'Sifarişlər', 'admin,seller,warehouse'], ['sale', 'Satış', 'admin,seller'], ['mycust', 'Müştərilərim', 'seller'], ['wallet', 'Balans', 'seller'], ['team', 'Komanda', 'seller'], ['sellers', 'Satıcılar', 'admin'], ['customers', 'Müştərilər', 'admin'], ['suppliers', 'Tərəfdaşlar', 'admin'], ['banners', 'Bannerlər', 'admin'], ['log', 'Jurnal', 'admin'], ['settings', 'Parametrlər', 'admin']];
+const KINDS = { product: 'Məhsul', custom: 'Sifarişlə hazırlanan', property_sale: 'Əmlak (satış)', property_month: 'Əmlak (aylıq icarə)', property_day: 'Əmlak (günlük kirayə)', service: 'Xidmət', business: 'Biznes' };
+const PKINDS = { shop: 'Mağaza', business: 'Biznes', service: 'Xidmət sahibi', property_owner: 'Əmlak sahibi', maker: 'Usta / istehsalçı' };
+const KATTR = {
+  custom: [['lead', 'Hazırlanma müddəti (məs: 5 gün)'], ['price_from', 'Qiymət «-dən» (hə / boş)']],
+  property_sale: [['rooms', 'Otaq sayı'], ['area', 'Sahə (m²)'], ['floor', 'Mərtəbə'], ['address', 'Ünvan / rayon'], ['map', 'Xəritə linki']],
+  property_month: [['rooms', 'Otaq sayı'], ['area', 'Sahə (m²)'], ['floor', 'Mərtəbə'], ['address', 'Ünvan / rayon'], ['deposit', 'Depozit (₼)'], ['map', 'Xəritə linki']],
+  property_day: [['rooms', 'Otaq sayı'], ['beds', 'Çarpayı sayı'], ['guests', 'Maks. qonaq'], ['address', 'Ünvan / rayon'], ['checkin', 'Giriş saatı'], ['checkout', 'Çıxış saatı'], ['map', 'Xəritə linki']],
+  service: [['hours', 'İş saatları'], ['address', 'Ünvan'], ['phone', 'Telefon'], ['price_from', 'Qiymət «-dən» (hə / boş)']],
+  business: [['hours', 'İş saatları'], ['address', 'Ünvan'], ['phone', 'Telefon'], ['map', 'Xəritə linki']] };
+const ORD_KIND_ST = { new: 'Yeni', confirmed: 'Təsdiqləndi', completed: 'Tamamlandı', cancelled: 'Ləğv edildi' };
 const ROLE_LABEL = { admin: 'Admin', seller: 'Satıcı', warehouse: 'Anbardar', user: 'Müştəri' };
 const START_TAB = { admin: 'stats', seller: 'mine', warehouse: 'mine' };
 const ACT = {};
@@ -59,15 +69,27 @@ const closeModal = () => { $('#modal').innerHTML = ''; };
 ACT.close = closeModal;
 
 /* ---------- Panel ---------- */
+function profitBlock(pf, c) {
+  if (!pf) return '';
+  const P = pf.periods, net = x => Number(x.revenue) - Number(x.cost) - Number(x.comm) - Number(x.bonus), per = (t, x) => `<div class="stat"><small>${t} (${x.orders} sifariş)</small><b style="color:${net(x) >= 0 ? 'var(--gd)' : '#d0342c'}">${fmt(net(x))}</b><small>satış ${fmt(x.revenue)} − alış ${fmt(x.cost)} − satıcı ${fmt(x.comm)} − bonus ${fmt(x.bonus)}</small></div>`;
+  const nc = Number(P.all.nocost);
+  const owe = Number(pf.partners_owed) + Number(pf.sellers_owed);
+  return `<div class="sec-title"><h2>Xalis qazancım</h2></div><div class="cards">${per('Bu gün', P.today)}${per('Bu ay', P.month)}${per('Ümumi', P.all)}
+    <div class="stat"><small>Ödəməli olduğum cəmi</small><b>${fmt(owe)}</b><small>tərəfdaşlara ${fmt(pf.partners_owed)} · satıcılara ${fmt(pf.sellers_owed)}</small><a href="#" data-a="go" data-k="suppliers" style="color:var(--g);font-weight:800;font-size:13px">Tərəfdaşlar →</a></div></div>
+    ${nc ? `<div class="hint" style="margin:0 12px 10px;background:#fff7dc">${nc} tamamlanmış sifarişdə alış qiyməti yazılmayıb, qazanc bu sifarişlər üçün tam məbləğ kimi görünür.</div>` : ''}
+    <div class="hint" style="margin:0 12px 10px">Müştərilərin Sencoin öhdəliyi: <b>${fmt(pf.sencoin_liab)}</b> (ödənilmir, yalnız alışda istifadə olunur).</div>
+    ${(pf.kinds || []).length ? `<div class="sec-title"><h2>Bu ay növlər üzrə</h2></div><div class="list">${pf.kinds.map(k => `<div class="li"><span class="grow"><b>${esc(KINDS[k.kind] || k.kind)}</b><small>${k.orders} sifariş · satış ${fmt(k.revenue)}</small></span><b>${fmt(k.profit)}</b></div>`).join('')}</div>` : ''}`;
+}
 async function vStats() {
   const [{ data: s, error }, { data: recent }, { data: d }] = await Promise.all([sb.rpc('sm_stats'), sb.from('sm_orders').select('*').order('created_at', { ascending: false }).limit(5), sb.rpc('sm_daily_sales', { p_days: 14 })]);
+  const { data: pf } = await sb.rpc('sm_profit'); window.RECENT = recent || [];
   if (error) throw error;
   const c = (t, v) => `<div class="stat"><small>${t}</small><b>${v}</b></div>`;
   const dd = d || { days: [] };
-  const daily = `<div class="cards">${c('Bu gün satış (' + (dd.today_orders || 0) + ' sifariş)', fmt(dd.today_total))}${c('Senmark balansı', fmt(dd.balance))}${c('Bu gün satıcı haqqı', fmt(dd.today_comm))}${c('Satıcılara borc', fmt(dd.sellers_owed))}</div>
+  const daily = `<div class="cards">${c('Bu gün satış (' + (dd.today_orders || 0) + ' sifariş)', fmt(dd.today_total))}${c('Ümumi satış (xalis qazanc yuxarıda)', fmt(dd.balance))}${c('Bu gün satıcı haqqı', fmt(dd.today_comm))}${c('Satıcılara borc', fmt(dd.sellers_owed))}</div>
     <div class="sec-title"><h2>Günlük satış</h2></div><div class="list">${(dd.days || []).map(x => `<div class="li"><span class="grow"><b>${x.day.split('-').reverse().join('.')}</b><small>${x.orders} sifariş · satıcı haqqı ${fmt(x.comm)}</small></span><b>${fmt(x.total)}</b></div>`).join('') || '<div class="li">Hələ satış yoxdur</div>'}</div>
     <div class="sec-title"><h2>Ümumi göstəricilər</h2></div>`;
-  $('#pane').innerHTML = daily + `<div class="cards">${c('Yeni sifarişlər', s.orders_new)}${c('Bu gün sifariş', s.orders_today)}${c('Ümumi sifariş', s.orders_total)}${c('Aktiv məhsul', s.products)}
+  $('#pane').innerHTML = profitBlock(pf, c) + daily + `<div class="cards">${c('Yeni sifarişlər', s.orders_new)}${c('Bu gün sifariş', s.orders_today)}${c('Ümumi sifariş', s.orders_total)}${c('Aktiv məhsul', s.products)}
     ${c('Satış (ümumi)', fmt(s.revenue_total))}${c('Satış (bu ay)', fmt(s.revenue_month))}${c('Müştəri', s.customers)}${c('Verilmiş bonus', fmtS(s.sencoin_issued))}
     <div class="stat" style="grid-column:span 2"><small>Müştərilərdəki aktiv Sencoin (öhdəlik)</small><b>${fmtS(s.sencoin_balance)} ≈ ${fmt(s.sencoin_balance * S.sencoin_rate)}</b></div></div>
     <div class="sec-title"><h2>Son sifarişlər</h2></div>${(recent || []).map(orderCard).join('') || '<div class="empty">Sifariş yoxdur</div>'}
@@ -89,7 +111,7 @@ async function loadP() {
   const COST = {}; (cs || []).forEach(c => COST[c.product_id] = c.cost);
   window.PL = {}; (data || []).forEach(p => PL[p.id] = p);
   box.innerHTML = (data || []).map(p => `<div class="ac"><div class="h"><div class="th">${p.images && p.images[0] ? `<img src="${esc(p.images[0])}">` : icon('image', 26)}</div>
-    <div class="grow"><b>${esc(p.name)}</b><small>${esc(p.code)} · ${esc(p.category ? p.category.name : '—')} · ${icon('eye', 12)} ${p.views}</small><b style="color:var(--gd)">${fmt(p.price)}</b>${COST[p.id] != null ? ` <small style="display:inline">· alış ${fmt(COST[p.id])} · qazanc <b>${fmt(p.price - COST[p.id])}</b></small>` : ''} <span class="chip ${p.status}">${STATUS_LABEL[p.status]}</span> <span class="chip order_only">Qalıq: ${p.stock}</span>${p.is_active ? '' : ' <span class="chip sold_out">Gizli</span>'}${p.is_premium ? ' <span class="chip order_only">Premium</span>' : ''}</div></div>
+    <div class="grow"><b>${esc(p.name)}</b><small>${esc(p.code)} · ${p.kind && p.kind !== 'product' ? '<b>' + esc(KINDS[p.kind] || p.kind) + '</b> · ' : ''}${esc(p.category ? p.category.name : '—')} · ${icon('eye', 12)} ${p.views}</small><b style="color:var(--gd)">${fmt(p.price)}</b>${COST[p.id] != null ? ` <small style="display:inline">· alış ${fmt(COST[p.id])} · qazanc <b>${fmt(p.price - COST[p.id])}</b></small>` : ''} <span class="chip ${p.status}">${STATUS_LABEL[p.status]}</span> ${p.kind && p.kind !== 'product' ? '' : `<span class="chip order_only">Qalıq: ${p.stock}</span>`}${p.is_active ? '' : ' <span class="chip sold_out">Gizli</span>'}${p.is_premium ? ' <span class="chip order_only">Premium</span>' : ''}</div></div>
     <div class="acts"><button class="btn btn-o" data-a="pedit" data-id="${p.id}">${icon('edit', 16)} Redaktə</button><button class="btn btn-grey" data-a="ptoggle" data-id="${p.id}">${p.is_active ? 'Gizlət' : 'Göstər'}</button><button class="btn btn-red" data-a="pdel" data-id="${p.id}">${icon('trash', 16)}</button></div></div>`).join('') || '<div class="empty">Məhsul tapılmadı</div>';
 }
 async function loadSup() { if (ROLE !== 'admin') { SUP = []; return; } const { data } = await sb.from('sm_suppliers').select('*').order('name'); SUP = data || []; }
@@ -108,9 +130,11 @@ function pForm(p, cr) {
   const ADM = ROLE === 'admin';
   const pct0 = p && cr && cr.cost > 0 ? Math.round((p.price / cr.cost - 1) * 1000) / 10 : 10;
   modal(`<h2>${p ? 'Məhsulu redaktə et' : 'Yeni məhsul'}</h2><form class="form" id="pf2" style="padding:0">
+    ${ADM ? `<div class="field"><label>Elanın növü</label><select name="kind" id="p_kind">${Object.entries(KINDS).map(([k, t]) => `<option value="${k}" ${(p ? p.kind : 'product') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` : `<input type="hidden" name="kind" value="${p ? p.kind : 'product'}">`}
     <div class="field"><label>Ad *</label><input name="name" required value="${v('name')}"></div>
+    <div id="p_attrs"></div>
     ${ADM ? `<div class="calc"><b>Alış və qiymət hesablayıcı</b><small>Mağazanı seçin və onun öz qiymətini yazın. Razılaşdığınız endirim avtomatik çıxılır, üstünə öz faizinizi qoyub satış qiymətini alırsınız. Alış qiyməti yalnız adminə görünür.</small>
-    <div class="field"><label>Mağaza</label><select id="c_sup" name="supplier_id"><option value="" data-d="0">— seçilməyib —</option>${SUP.filter(x => x.is_active || (cr && cr.supplier_id === x.id)).map(x => `<option value="${x.id}" data-d="${x.discount_pct}" ${cr && cr.supplier_id === x.id ? 'selected' : ''}>${esc(x.name)} (−${x.discount_pct}%)</option>`).join('')}</select></div>
+    <div class="field"><label>Tərəfdaş (mağaza / sahib)</label><select id="c_sup" name="supplier_id"><option value="" data-d="0">— seçilməyib —</option>${SUP.filter(x => x.is_active || (cr && cr.supplier_id === x.id)).map(x => `<option value="${x.id}" data-d="${x.discount_pct}" ${cr && cr.supplier_id === x.id ? 'selected' : ''}>${esc(x.name)} (−${x.discount_pct}%)</option>`).join('')}</select></div>
     <div class="two"><div class="field"><label>Mağazanın öz qiyməti (₼)</label><input id="c_ret" name="supplier_price" type="number" step="0.01" min="0" inputmode="decimal" value="${cr && cr.supplier_price != null ? cr.supplier_price : ''}"></div>
     <div class="field"><label>Mənə alış qiyməti (₼)</label><input id="c_cost" name="cost" type="number" step="0.01" min="0" inputmode="decimal" value="${cr ? cr.cost : ''}"></div></div>
     <div class="two"><div class="field"><label>Mənim faizim (%)</label><input id="c_pct" type="number" step="0.1" min="0" inputmode="decimal" value="${pct0}"></div><div></div></div>
@@ -121,9 +145,9 @@ function pForm(p, cr) {
     <div class="field"><label>Kateqoriya</label><select name="category_id">${CATS.map(c => `<option value="${c.id}" ${p && p.category_id === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div>
     <div class="field"><label>Məkan (satıcı / yer)</label><input name="location" value="${v('location')}"></div>
     <div class="field"><label>Təsvir</label><textarea name="description" rows="4">${v('description')}</textarea></div>
-    <div class="two"><div class="field"><label>Anbar qalığı (ədəd)</label><input name="stock" type="number" min="0" step="1" required value="${p ? p.stock : 1}"></div>
+    <div id="p_stockbox"><div class="two"><div class="field"><label>Anbar qalığı (ədəd)</label><input name="stock" type="number" min="0" step="1" required value="${p ? p.stock : 1}"></div>
     <div class="field"><label>Status</label><select name="status">${Object.entries(STATUS_LABEL).map(([k, t]) => `<option value="${k}" ${p && p.status === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
-    <div class="hint">Qalıq 0 olanda status avtomatik «Satılıb» olur, qalıq artanda «Mövcud». Xidmət və ya sifarişlə satılan məhsul üçün «Sifarişlə» seçin.</div>
+    <div class="hint">Qalıq 0 olanda status avtomatik «Satılıb» olur, qalıq artanda «Mövcud». Xidmət və ya sifarişlə satılan məhsul üçün «Sifarişlə» seçin.</div></div>
     <label class="cb"><input type="checkbox" name="is_premium" ${p && p.is_premium ? 'checked' : ''}> Premium məhsul</label>
     <label class="cb"><input type="checkbox" name="is_active" ${!p || p.is_active ? 'checked' : ''}> Saytda göstər</label>
     <div class="field"><label>Şəkillər (maks. 8)</label><div class="thumbs" id="thumbs"></div>
@@ -131,6 +155,12 @@ function pForm(p, cr) {
     <div id="pmsg"></div>
     <div class="two"><button type="button" class="btn btn-grey btn-lg" data-a="close">Ləğv et</button><button class="btn btn-g btn-lg">Yadda saxla</button></div></form>`);
   drawThumbs();
+  const drawAttrs = () => {
+    const k = ($('#p_kind') && $('#p_kind').value) || (p ? p.kind : 'product'), at = (p && p.attrs) || {}, L = KATTR[k] || [];
+    $('#p_attrs').innerHTML = L.length ? `<div class="calc"><b>${esc(KINDS[k])} məlumatları</b>${L.map(([a, t]) => `<div class="field"><label>${t}</label><input name="at_${a}" value="${esc(at[a] != null ? at[a] : '')}"></div>`).join('')}<div class="hint">${k === 'property_day' ? 'Qiymət = bir gecənin qiyməti.' : k === 'property_month' ? 'Qiymət = aylıq icarə.' : k === 'custom' ? 'Qiymət = başlanğıc qiymət. Yekun məbləği sorğuda özünüz yazacaqsınız.' : ''}</div></div>` : '';
+    $('#p_stockbox').style.display = k === 'product' ? '' : 'none'; $('#p_stockbox [name=stock]').required = k === 'product';
+  };
+  if ($('#p_kind')) $('#p_kind').onchange = drawAttrs; drawAttrs();
   if (ADM) {
   const sup = $('#c_sup'), ret = $('#c_ret'), cost = $('#c_cost'), pct = $('#c_pct'), pr = $('#pf2 [name=price]'), res = $('#c_res');
   const m2 = n => (Math.round(n * 100) / 100).toFixed(2);
@@ -154,7 +184,9 @@ function pForm(p, cr) {
     e.preventDefault(); const f = new FormData(e.target);
     const row = { name: f.get('name').trim(), price: parseFloat(f.get('price')), old_price: f.get('old_price') ? parseFloat(f.get('old_price')) : null,
       category_id: parseInt(f.get('category_id')) || null, location: f.get('location').trim() || null, description: f.get('description').trim() || null,
-      status: f.get('status'), stock: Math.max(parseInt(f.get('stock')) || 0, 0), is_premium: !!f.get('is_premium'), is_active: !!f.get('is_active'), images: FORM_IMGS };
+      kind: f.get('kind') || 'product', status: f.get('status'), stock: Math.max(parseInt(f.get('stock')) || 0, 0), is_premium: !!f.get('is_premium'), is_active: !!f.get('is_active'), images: FORM_IMGS };
+    if (row.kind !== 'product') { row.stock = 1; row.status = 'order_only'; }
+    row.attrs = {}; (KATTR[row.kind] || []).forEach(([a]) => { const x = (f.get('at_' + a) || '').trim(); if (x) row.attrs[a] = x; });
     const code = f.get('code').trim(); if (code) row.code = code; else if (p) row.code = p.code;
     const r1 = p ? await sb.from('sm_products').update(row).eq('id', p.id).select('id').single() : await sb.from('sm_products').insert(row).select('id').single();
     if (r1.error) { $('#pmsg').innerHTML = `<div class="err">${esc(/duplicate/i.test(r1.error.message) ? 'Bu kod artıq istifadə olunub' : r1.error.message)}</div>`; return; }
@@ -191,16 +223,33 @@ async function upload(file) {
 /* ---------- Sifarişlər ---------- */
 function orderCard(o) {
   const items = (o.items || []).map(i => `${esc(i.name)} × ${i.qty} <small style="display:inline">(${esc(i.code)})</small>`).join('<br>');
-  return `<div class="ac"><div class="h"><div class="grow">${ROLE === 'admin' ? `<b>№${o.order_no}</b> · ` : ''}${o.source === 'shop' ? 'Mağaza' : 'Sayt'} <span class="statp st-${o.status}">${ORDER_LABEL[o.status]}</span>
+  return `<div class="ac"><div class="h"><div class="grow">${ROLE === 'admin' ? `<b>№${o.order_no}</b> · ` : ''}${o.source === 'shop' ? 'Mağaza' : o.source === 'request' ? (KINDS[o.kind] || 'Sorğu') : 'Sayt'} <span class="statp st-${o.status}">${ORDER_LABEL[o.status]}</span>
     <small>${fmtDate(o.created_at)}</small></div><b style="color:var(--gd)">${fmt(o.total)}</b></div>
     <div style="margin-top:8px;font-size:14px">${esc(o.customer_name || 'Qonaq')}${o.customer_phone ? ` · <a href="https://wa.me/${o.customer_phone}" target="_blank" style="color:var(--g);font-weight:700">${showPhone(o.customer_phone)}</a>` : ''}</div>
-    ${items ? `<div style="margin-top:6px;font-size:13.5px">${items}</div>` : ''}${o.note ? `<small>${esc(o.note)}</small>` : ''}
+    ${items ? `<div style="margin-top:6px;font-size:13.5px">${items}</div>` : ''}${o.date_from ? `<div class="hint" style="margin-top:6px">📅 ${o.date_from.split('-').reverse().join('.')} → ${o.date_to.split('-').reverse().join('.')}</div>` : ''}${detTxt(o)}${o.note ? `<small>${esc(o.note)}</small>` : ''}
     ${o.staff_name ? `<small>Qeyd edən: ${esc(o.staff_name)}</small>` : ''}
     ${o.sencoin_used > 0 ? `<small>Sencoin ilə ödəniş: ${fmtS(o.sencoin_used)}</small>` : ''}${o.bonus_sencoin > 0 ? `<small>Verilən bonus: ${fmtS(o.bonus_sencoin)}</small>` : ''}
     ${!['admin','seller'].includes(ROLE) ? '' : `<div class="acts">${o.status === 'new' ? `<button class="btn btn-o" data-a="ost" data-id="${o.id}" data-s="confirmed">Təsdiqlə</button>` : ''}
     ${o.status !== 'completed' && o.status !== 'cancelled' ? `<button class="btn btn-g" data-a="ost" data-id="${o.id}" data-s="completed">Tamamla + bonus</button><button class="btn btn-red" data-a="ost" data-id="${o.id}" data-s="cancelled">Ləğv</button>` : ''}
+    ${ROLE === 'admin' && o.status !== 'completed' && o.status !== 'cancelled' ? `<button class="btn btn-grey" data-a="omoney" data-id="${o.id}">₼ Məbləğ / alış</button>` : ''}
     ${ROLE === 'admin' && (o.status === 'completed' || o.status === 'cancelled') ? `<button class="btn btn-grey" data-a="ost" data-id="${o.id}" data-s="new">Yenidən aç</button>` : ''}</div>`}</div>`;
 }
+const DET_L = { name: 'Ad', note: 'Qeyd', size: 'Ölçü', color: 'Rəng', budget: 'Büdcə', deadline: 'Tarix', guests: 'Qonaq sayı', rooms: 'Otaq', slot: 'Vaxt', time: 'Vaxt', what: 'Nə lazımdır', contact: 'Əlaqə' };
+const detTxt = o => { const d = o.details || {}; const k = Object.keys(d).filter(x => d[x] !== '' && d[x] != null && !['date_from', 'date_to'].includes(x)); return k.length ? `<div style="margin-top:6px;font-size:13.5px;background:#f6f6f2;border-radius:8px;padding:8px">${k.map(x => `<b>${esc(DET_L[x] || x)}:</b> ${esc(d[x])}`).join('<br>')}</div>` : ''; };
+ACT.omoney = el => {
+  const o = (window.ORDERS || []).find(x => x.id === el.dataset.id) || (window.RECENT || []).find(x => x.id === el.dataset.id); if (!o) return;
+  loadSup().then(() => {
+    modal(`<h2>Məbləğ və alış</h2><p class="note">${esc(o.customer_name || '')} · ${esc((o.items || []).map(i => i.name).join(', '))}</p><form class="form" id="omf" style="padding:0">
+      <div class="field"><label>Müştəridən alınacaq yekun məbləğ (₼)</label><input name="t" type="number" step="0.01" min="0" required inputmode="decimal" value="${o.total}"></div>
+      <div class="field"><label>Tərəfdaşa ödəniləcək (alış) məbləği (₼)</label><input name="c" type="number" step="0.01" min="0" inputmode="decimal" value="${o.manual_cost != null ? o.manual_cost : ''}"></div>
+      <div class="field"><label>Tərəfdaş</label><select name="s"><option value="">— seçilməyib —</option>${SUP.map(x => `<option value="${x.id}" ${o.manual_supplier === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+      <div class="hint">Alış boş qalsa, məhsulda yazılmış alış qiyməti istifadə olunur. Sifarişlə hazırlanan işlərdə burada razılaşdığınız qiyməti yazın.</div><div id="omm"></div>
+      <div class="two"><button type="button" class="btn btn-grey btn-lg" data-a="close">Ləğv et</button><button class="btn btn-g btn-lg">Yadda saxla</button></div></form>`);
+    $('#omf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target), c = f.get('c');
+      const { error } = await sb.rpc('sm_admin_set_order_money', { p_order: o.id, p_total: parseFloat(f.get('t')), p_cost: c === '' ? null : parseFloat(c), p_supplier: parseInt(f.get('s')) || null });
+      if (error) { $('#omm').innerHTML = `<div class="err">${esc(error.message)}</div>`; return; } closeModal(); toast('Yadda saxlandı'); if (tab === 'orders') loadO(); else show(); };
+  });
+};
 let ORDERS = [];
 async function vOrders() {
   $('#pane').innerHTML = `<div class="tb"><select class="inp" id="of">${[['all', 'Hamısı'], ...Object.entries(ORDER_LABEL)].map(([k, t]) => `<option value="${k}" ${k === ORD_FILTER ? 'selected' : ''}>${t}</option>`).join('')}</select>${ROLE === 'admin' ? '<button class="btn btn-grey" data-a="csv">CSV</button>' : ''}</div><div id="olist">${spin}</div>`;
@@ -228,9 +277,11 @@ ACT.csv = () => {
 };
 
 /* ---------- Mağaza satışı ---------- */
-let SALE_CUST = null;
+let SALE_CUST = null, SALE_ITEMS = [];
+ACT.ipadd = el => { const x = IPR[el.dataset.id]; const e = SALE_ITEMS.find(i => i.id === x.id); if (e) e.qty++; else SALE_ITEMS.push({ id: x.id, name: x.name, price: Number(x.price), qty: 1 }); $('#ipres').innerHTML = ''; $('#ipq').value = ''; DRAW_IT(); };
+ACT.ipdel = el => { SALE_ITEMS.splice(+el.dataset.i, 1); DRAW_IT(); };
 async function vSale() {
-  SALE_CUST = null;
+  SALE_CUST = null; await loadSup();
   $('#pane').innerHTML = `<div class="panel"><h3>Mağaza satışı</h3><p class="note">${ROLE === 'seller' ? 'Öz müştərilərinizi ad, telefon və ya kartla tapın. Başqasını tapmaq üçün tam telefon və ya kart nömrəsini yazın.' : 'Müştərini kart nömrəsi, telefon və ya adla tapın. Yeni müştəridirsə, kart yaradın.'}</p>
     <div class="tb" style="padding:10px 0 0"><input class="inp" id="cs" placeholder="Kart / telefon / ad"><button class="btn btn-g" data-a="cfind">Tap</button><button class="btn btn-grey" data-a="scan" title="QR skan">${icon('scan', 18)}</button></div>
     <button class="btn btn-o btn-lg" style="margin-top:10px" data-a="cnew">${icon('plus', 16)} Yeni müştəri (kart aç)</button>
@@ -279,9 +330,20 @@ function saleForm() {
   $('#cres').innerHTML = '';
   $('#salebox').innerHTML = `<div class="panel"><div class="h" style="display:flex;gap:8px;align-items:center"><div class="grow"><h3 style="margin:0">${esc([c.first_name, c.last_name].join(' '))}</h3><p class="note" style="margin:4px 0 0">${showPhone(c.phone)} · Kart: ${showCard(c.card_number)}</p></div><button class="btn btn-grey" style="width:auto" data-a="tab" data-k="sale">Dəyiş</button></div>
     <div class="hint" style="margin-top:10px">Balans: <b>${fmtS(bal)}</b> (≈ ${fmt(bal * rate)})</div>
-    <form class="form" id="sf" style="padding:10px 0 0"><div class="field"><label>Satış məbləği (₼)</label><input name="amt" id="amt" type="number" step="0.01" min="0.01" required inputmode="decimal" autofocus></div>
+    <form class="form" id="sf" style="padding:10px 0 0">
+    <div class="field"><label>Məhsul / xidmət (alış qiyməti bilinsin deyə)</label><input class="inp" id="ipq" placeholder="Ad və ya kod ilə axtar"><div id="ipres"></div><div id="ipsel"></div></div>
+    <div class="field"><label>Satış məbləği (₼)</label><input name="amt" id="amt" type="number" step="0.01" min="0.01" required inputmode="decimal"></div>
+    ${ROLE === 'admin' ? `<div id="mcost" class="two"><div class="field"><label>Alış məbləği (₼) <small>məhsul seçilməyibsə</small></label><input name="mc" type="number" step="0.01" min="0" inputmode="decimal"></div><div class="field"><label>Tərəfdaş</label><select name="ms"><option value="">—</option>${SUP.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div></div>` : ''}
     ${bal > 0 ? `<div class="field"><label>Sencoin ilə ödəniş (maks. ${bal})</label><div class="tb" style="padding:0"><input name="use" id="use" class="inp" type="number" step="0.01" min="0" max="${bal}" value="0" inputmode="decimal"><button type="button" class="btn btn-grey" style="width:auto" data-a="useall">Hamısı</button></div></div>` : '<input type="hidden" name="use" id="use" value="0">'}
     <div class="field"><label>Qeyd</label><input name="note"></div><div class="hint" id="prev">Məbləği yazın</div><div id="smsg"></div><button class="btn btn-g btn-lg">Satışı qeyd et</button></form></div>`;
+  SALE_ITEMS = [];
+  const drawIt = () => { $('#ipsel').innerHTML = SALE_ITEMS.map((x, i) => `<div class="li" style="padding:6px 0"><span class="grow"><b>${esc(x.name)}</b><small>${fmt(x.price)}</small></span><input type="number" min="1" max="999" value="${x.qty}" data-i="${i}" class="inp ipq" style="width:64px"><button type="button" class="btn btn-red" style="width:auto" data-a="ipdel" data-i="${i}">×</button></div>`).join('');
+    if (SALE_ITEMS.length) { $('#amt').value = Math.round(SALE_ITEMS.reduce((a, x) => a + x.price * x.qty, 0) * 100) / 100; if ($('#mcost')) $('#mcost').style.display = 'none'; } else if ($('#mcost')) $('#mcost').style.display = '';
+    $$('.ipq').forEach(i => i.onchange = () => { SALE_ITEMS[+i.dataset.i].qty = Math.max(parseInt(i.value) || 1, 1); drawIt(); }); upd(); };
+  window.DRAW_IT = drawIt;
+  let ipt; $('#ipq').oninput = e => { clearTimeout(ipt); ipt = setTimeout(async () => { const t = clean(e.target.value); if (t.length < 2) { $('#ipres').innerHTML = ''; return; }
+    const { data } = await sb.from('sm_products').select('id,code,name,price').or(`name.ilike.%${t}%,code.ilike.%${t}%`).limit(6); window.IPR = {}; (data || []).forEach(x => IPR[x.id] = x);
+    $('#ipres').innerHTML = (data || []).map(x => `<div class="li" style="padding:6px 0"><span class="grow">${esc(x.name)} <small style="display:inline">${esc(x.code)} · ${fmt(x.price)}</small></span><button type="button" class="btn btn-o" style="width:auto" data-a="ipadd" data-id="${x.id}">+</button></div>`).join('') || '<small>Tapılmadı</small>'; }, 300); };
   const calc = () => { const a = parseFloat($('#amt').value) || 0; let u = parseFloat($('#use').value) || 0; const maxU = Math.min(bal, a / rate); if (u > maxU) u = maxU;
     const cash = Math.max(a - u * rate, 0), bonus = Math.round(cash * pct / 100 / rate * 100) / 100; return { a, u, cash, bonus }; };
   const upd = () => { const { a, u, cash, bonus } = calc();
@@ -290,7 +352,8 @@ function saleForm() {
   $('#sf').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target), { a, u, bonus } = calc();
     const btn = e.target.querySelector('button.btn-g'); btn.disabled = true;
-    const { data, error } = await sb.rpc('sm_shop_sale', { p_profile: c.id, p_amount: a, p_use_sencoin: u, p_note: f.get('note') || null });
+    const mc = f.get('mc');
+    const { data, error } = await sb.rpc('sm_shop_sale', { p_profile: c.id, p_amount: a, p_use_sencoin: u, p_note: f.get('note') || null, p_items: SALE_ITEMS.map(x => ({ id: x.id, qty: x.qty })), p_cost: mc ? parseFloat(mc) : null, p_supplier: parseInt(f.get('ms')) || null });
     if (error) { btn.disabled = false; $('#smsg').innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
     $('#salebox').innerHTML = `<div class="panel"><div class="okmsg">Satış qeyd edildi.${ROLE === 'admin' ? ' (№' + data.order_no + ')' : ''}<br>${esc([c.first_name, c.last_name].join(' '))}: <b>${fmt(a)}</b>${u > 0 ? ` (o cümlədən ${fmtS(u)} ilə)` : ''}<br>Bonus: <b>${fmtS(data.bonus)}</b> · yeni balans: <b>${fmtS(bal - u + Number(data.bonus))}</b></div><button class="btn btn-g btn-lg" style="margin-top:12px" data-a="tab" data-k="sale">Yeni satış</button></div>`;
   };
@@ -403,7 +466,7 @@ async function vStock() {
   loadS();
 }
 async function loadS() {
-  let q = sb.from('sm_products').select('id,code,name,stock,status,images,is_active').order('name').limit(500);
+  let q = sb.from('sm_products').select('id,code,name,stock,status,images,is_active').eq('kind', 'product').order('name').limit(500);
   const t = clean(SQ); if (t) q = q.or(`name.ilike.%${t}%,code.ilike.%${t}%`);
   const { data, error } = await q; const box = $('#slist'); if (!box) return;
   if (error) { box.innerHTML = `<div class="err" style="margin:12px">${esc(error.message)}</div>`; return; }
@@ -436,17 +499,35 @@ ACT.ssave = async el => {
 /* ---------- Mağazalar (təchizatçılar) ---------- */
 async function vSuppliers() {
   await loadSup(); window.SP = {}; SUP.forEach(x => SP[x.id] = x);
-  const { data: cs } = await sb.from('sm_product_costs').select('supplier_id,cost');
-  const cnt = {}, sum = {}; (cs || []).forEach(c => { if (c.supplier_id) { cnt[c.supplier_id] = (cnt[c.supplier_id] || 0) + 1; sum[c.supplier_id] = (sum[c.supplier_id] || 0) + Number(c.cost); } });
-  const list = SUP.slice().sort((a, b) => (b.is_active - a.is_active) || a.name.localeCompare(b.name));
-  $('#pane').innerHTML = `<div style="padding:12px 12px 0"><button class="btn btn-g btn-lg" data-a="snew" style="width:100%">${icon('plus', 20)} Yeni mağaza əlavə et</button></div>
-    <div class="hint" style="margin:10px 12px">Hər mağaza ilə razılaşdığınız endirimi bir dəfə yazın. Məhsul əlavə edəndə mağazanı seçib onun qiymətini yazmaq kifayətdir, alış qiyməti avtomatik çıxır.</div>`
-    + list.map(x => `<div class="ac"><div class="h"><div class="grow"><b style="font-size:16px">${esc(x.name)}</b>${x.is_active ? '' : ' <span class="chip sold_out">Passiv</span>'}${x.phone ? `<small><a href="tel:+${x.phone.replace(/\D/g, '')}" style="color:var(--g);font-weight:700">${esc(x.phone)}</a></small>` : ''}${x.note ? `<small>${esc(x.note)}</small>` : ''}</div>
+  const { data: bal } = await sb.rpc('sm_partner_balances'); const B = {}; (bal || []).forEach(x => B[x.id] = x);
+  const { data: cs } = await sb.from('sm_product_costs').select('supplier_id');
+  const cnt = {}; (cs || []).forEach(c => { if (c.supplier_id) cnt[c.supplier_id] = (cnt[c.supplier_id] || 0) + 1; });
+  const list = SUP.slice().sort((a, b) => ((B[b.id] || {}).owed || 0) - ((B[a.id] || {}).owed || 0) || a.name.localeCompare(b.name));
+  const owedAll = (bal || []).reduce((a, x) => a + Number(x.owed), 0);
+  $('#pane').innerHTML = `<div style="padding:12px 12px 0"><button class="btn btn-g btn-lg" data-a="snew" style="width:100%">${icon('plus', 20)} Yeni tərəfdaş əlavə et</button></div>
+    <div class="cards" style="margin-top:10px"><div class="stat" style="grid-column:span 2"><small>Tərəfdaşlara ödəməli olduğum cəmi</small><b style="color:${owedAll > 0 ? '#d0342c' : 'var(--gd)'}">${fmt(owedAll)}</b></div></div>
+    <div class="hint" style="margin:0 12px 10px">Tərəfdaş: mağaza, biznes, xidmət və ya əmlak sahibi. Razılaşdığınız endirimi bir dəfə yazın. Müştəridən pulu siz yığırsınız, sifariş tamamlananda tərəfdaşın payı borc kimi yazılır. Ödəyəndə «Ödədim» düyməsini basın.</div>`
+    + list.map(x => { const b = B[x.id] || { bought: 0, paid: 0, owed: 0 }; return `<div class="ac"><div class="h"><div class="grow"><b style="font-size:16px">${esc(x.name)}</b> <span class="chip order_only">${esc(PKINDS[x.kind] || 'Mağaza')}</span>${x.is_active ? '' : ' <span class="chip sold_out">Passiv</span>'}${x.phone ? `<small><a href="tel:+${x.phone.replace(/\D/g, '')}" style="color:var(--g);font-weight:700">${esc(x.phone)}</a></small>` : ''}${x.note ? `<small>${esc(x.note)}</small>` : ''}</div>
       <div style="text-align:right"><small style="display:block">Endirim</small><b style="color:var(--gd);font-size:20px">${x.discount_pct}%</b></div></div>
-      <div class="kv"><div><small>Məhsul sayı</small><b>${cnt[x.id] || 0}</b></div><div><small>Alış cəmi</small><b>${fmt(sum[x.id] || 0)}</b></div></div>
-      <div class="acts g2"><button class="btn btn-o" data-a="sedit" data-id="${x.id}">${icon('edit', 16)} Redaktə</button><button class="btn btn-red" data-a="sdel" data-id="${x.id}">${icon('trash', 16)} Sil</button></div></div>`).join('')
-    || '<div class="empty">Hələ mağaza yoxdur. Yuxarıdakı düymə ilə birincini əlavə edin.</div>';
+      <div class="kv"><div><small>Elan / məhsul</small><b>${cnt[x.id] || 0}</b></div><div><small>Cəmi alış</small><b>${fmt(b.bought)}</b></div><div><small>Ödənilib</small><b>${fmt(b.paid)}</b></div><div><small>Borcum</small><b style="color:${b.owed > 0 ? '#d0342c' : 'var(--gd)'}">${fmt(b.owed)}</b></div></div>
+      <div class="acts g3"><button class="btn btn-g" data-a="spay" data-id="${x.id}" data-owed="${b.owed}">Ödədim</button><button class="btn btn-o" data-a="phist" data-id="${x.id}">Tarixçə</button><button class="btn btn-o" data-a="sedit" data-id="${x.id}">${icon('edit', 16)}</button></div></div>`; }).join('')
+    || '<div class="empty">Hələ tərəfdaş yoxdur. Yuxarıdakı düymə ilə birincini əlavə edin.</div>';
 }
+ACT.spay = el => {
+  const x = SP[el.dataset.id], owed = Math.max(Number(el.dataset.owed) || 0, 0);
+  modal(`<h2>${esc(x.name)} — ödəniş</h2><p class="note">Hazırkı borc: <b>${fmt(owed)}</b></p><form class="form" id="spf" style="padding:0"><div class="field"><label>Ödədiyim məbləğ (₼)</label><input name="a" type="number" step="0.01" min="0.01" required inputmode="decimal" value="${owed || ''}"></div><div class="field"><label>Qeyd</label><input name="n"></div><div id="spm"></div>
+    <div class="two"><button type="button" class="btn btn-grey btn-lg" data-a="close">Ləğv et</button><button class="btn btn-g btn-lg">Ödənişi qeyd et</button></div></form>`);
+  $('#spf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target);
+    const { error } = await sb.rpc('sm_partner_pay', { p_supplier: x.id, p_amount: parseFloat(f.get('a')), p_note: f.get('n') || null });
+    if (error) { $('#spm').innerHTML = `<div class="err">${esc(error.message)}</div>`; return; } closeModal(); toast('Ödəniş qeyd edildi'); vSuppliers(); };
+};
+ACT.phist = async el => {
+  const x = SP[el.dataset.id]; const { data, error } = await sb.rpc('sm_partner_history', { p_supplier: x.id });
+  if (error) { toast(error.message); return; }
+  const d = s2 => fmtDate(s2);
+  modal(`<h2>${esc(x.name)}</h2><div class="sec-title" style="padding:0"><h2 style="font-size:15px">Borc yazılanlar</h2></div><div class="list">${(data.lines || []).map(l => `<div class="li"><span class="grow"><b>№${l.order_no}</b><small>${l.at ? d(l.at) : ''} · ${esc(KINDS[l.kind] || '')}</small></span><b>+${fmt(l.amount)}</b></div>`).join('') || '<div class="li">Yoxdur</div>'}</div>
+    <div class="sec-title" style="padding:0"><h2 style="font-size:15px">Ödənişlər</h2></div><div class="list">${(data.pays || []).map(l => `<div class="li"><span class="grow"><b>${d(l.at)}</b><small>${esc(l.paid_by || '')}${l.note ? ' · ' + esc(l.note) : ''}</small></span><b>−${fmt(l.amount)}</b></div>`).join('') || '<div class="li">Yoxdur</div>'}</div><button class="btn btn-grey btn-lg" data-a="close" style="margin-top:10px">Bağla</button>`);
+};
 ACT.snew = () => sForm(null);
 ACT.sedit = el => sForm(SP[el.dataset.id]);
 ACT.sdel = async el => {
@@ -455,10 +536,10 @@ ACT.sdel = async el => {
 };
 function sForm(x) {
   const v = k => esc(x && x[k] != null ? x[k] : '');
-  modal(`<h2>${x ? 'Mağazanı redaktə et' : 'Yeni mağaza'}</h2><form class="form" id="supf" style="padding:0"><div class="field"><label>Mağazanın adı *</label><input name="name" required value="${v('name')}"></div>
+  modal(`<h2>${x ? 'Tərəfdaşı redaktə et' : 'Yeni tərəfdaş'}</h2><form class="form" id="supf" style="padding:0"><div class="field"><label>Növ</label><select name="kind">${Object.entries(PKINDS).map(([k, t]) => `<option value="${k}" ${(x ? x.kind : 'shop') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label>Adı *</label><input name="name" required value="${v('name')}"></div>
     <div class="field"><label>Razılaşdırılmış endirim (%) *</label><input name="d" id="s_d" type="number" step="0.01" min="0" max="100" required value="${x ? x.discount_pct : ''}"></div>
     <div class="calc"><small>Faizi bilmirsinizsə nümunə yazın: mağaza 15 ₼-ə satır, sizə 10 ₼-ə verir.</small>
-    <div class="two"><div class="field"><label>Mağazanın qiyməti</label><input id="s_a" type="number" step="0.01" min="0" inputmode="decimal"></div><div class="field"><label>Mənə verdiyi qiymət</label><input id="s_b" type="number" step="0.01" min="0" inputmode="decimal"></div></div><div class="hint" id="s_r">Endirim: —</div></div>
+    <div class="two"><div class="field"><label>Sahibin qiyməti</label><input id="s_a" type="number" step="0.01" min="0" inputmode="decimal"></div><div class="field"><label>Mənə verdiyi qiymət</label><input id="s_b" type="number" step="0.01" min="0" inputmode="decimal"></div></div><div class="hint" id="s_r">Endirim: —</div></div>
     <div class="field"><label>Telefon</label><input name="phone" value="${v('phone')}"></div><div class="field"><label>Qeyd</label><input name="note" value="${v('note')}"></div>
     <label class="cb"><input type="checkbox" name="is_active" ${!x || x.is_active ? 'checked' : ''}> Aktiv</label><div id="smsg2"></div>
     <div class="two"><button type="button" class="btn btn-grey btn-lg" data-a="close">Ləğv et</button><button class="btn btn-g btn-lg">Yadda saxla</button></div></form>`);
@@ -467,7 +548,7 @@ function sForm(x) {
   $('#s_a').oninput = calc; $('#s_b').oninput = calc;
   $('#supf').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
-    const row = { name: f.get('name').trim(), discount_pct: parseFloat(f.get('d')) || 0, phone: f.get('phone').trim() || null, note: f.get('note').trim() || null, is_active: !!f.get('is_active') };
+    const row = { kind: f.get('kind') || 'shop', name: f.get('name').trim(), discount_pct: parseFloat(f.get('d')) || 0, phone: f.get('phone').trim() || null, note: f.get('note').trim() || null, is_active: !!f.get('is_active') };
     const { error } = x ? await sb.from('sm_suppliers').update(row).eq('id', x.id) : await sb.from('sm_suppliers').insert(row);
     if (error) { $('#smsg2').innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
     closeModal(); toast('Yadda saxlandı'); vSuppliers();

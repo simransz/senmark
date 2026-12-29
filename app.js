@@ -10,6 +10,12 @@ let ME = null;              // daxil olmuş istifadəçinin profili
 let curName = '', routeToken = 0, homeBuilt = false, homeScroll = 0, cartUseS = false;
 
 const SEL = '*, category:sm_categories(slug,name)';
+const KIND_LBL = { custom: 'Sifarişlə hazırlanır', property_sale: 'Satılır', property_month: 'Aylıq icarə', property_day: 'Günlük kirayə', service: 'Xidmət', business: 'Biznes' };
+const ATTR_LBL = { lead: 'Hazırlanma müddəti', rooms: 'Otaq sayı', area: 'Sahə (m²)', floor: 'Mərtəbə', address: 'Ünvan', deposit: 'Depozit (₼)', beds: 'Çarpayı sayı', guests: 'Maks. qonaq', checkin: 'Giriş saatı', checkout: 'Çıxış saatı', hours: 'İş saatları', phone: 'Telefon' };
+const isP = p => !p.kind || p.kind === 'product';
+const priceTxt = p => { const k = p.kind, a = p.attrs || {}; const base = fmt(p.price);
+  if (k === 'property_month') return base + ' / ay'; if (k === 'property_day') return base + ' / gecə';
+  if ((k === 'custom' || k === 'service') && a.price_from) return base + '-dən'; return base; };
 const typeOf = p => (p.category && p.category.slug === 'xidmetler') ? 'service' : 'product';
 
 /* ---------- Naviqasiya ---------- */
@@ -81,9 +87,10 @@ function card(p) {
       ${disc ? `<span class="tag">-${disc}%</span>` : ''}${p.is_premium ? '<span class="tag pr">Premium</span>' : ''}${p.status === 'sold_out' ? '<span class="tag so">Bitib</span>' : ''}</a>
     <div class="pb">
       <a href="#/p/${p.id}" class="pn">${esc(p.name)}</a>
-      <div class="pp"><b>${fmt(p.price)}</b>${disc ? `<s>${fmt(p.old_price)}</s>` : ''}</div>
-      <button class="btn btn-o" data-act="order" data-id="${p.id}" ${dis}>Sifariş et</button>
-      <button class="btn btn-g" data-act="add" data-id="${p.id}" ${dis}>Səbətə əlavə et</button>
+      ${isP(p) ? '' : `<div><span class="chip order_only">${esc(KIND_LBL[p.kind] || '')}</span></div>`}
+      <div class="pp"><b>${priceTxt(p)}</b>${disc ? `<s>${fmt(p.old_price)}</s>` : ''}</div>
+      ${isP(p) ? `<button class="btn btn-o" data-act="order" data-id="${p.id}" ${dis}>Sifariş et</button>
+      <button class="btn btn-g" data-act="add" data-id="${p.id}" ${dis}>Səbətə əlavə et</button>` : `<a class="btn btn-g" href="#/p/${p.id}">Ətraflı</a>`}
     </div></article>`;
 }
 const emptyBox = (t = 'Heç nə tapılmadı') => `<div class="empty">${icon('search', 44)}<div>${t}</div></div>`;
@@ -279,23 +286,75 @@ async function renderProduct(token, id) {
     </div><div class="pcol2">
     <div class="pcard">
       <h1>${esc(p.name)}</h1>
-      <div class="price"><b>${fmt(p.price)}</b>${disc ? `<s>${fmt(p.old_price)}</s>` : ''}</div>
-      <div class="bonus"><img src="coin.png" alt=""><div>Bu alışdan <b>${fmtS(b)}</b> qazanacaqsınız<br><small>≈ ${fmt(b * S.sencoin_rate)} bonus</small></div></div>
+      <div class="price"><b>${priceTxt(p)}</b>${disc ? `<s>${fmt(p.old_price)}</s>` : ''}</div>
+      ${['business', 'property_sale'].includes(p.kind) ? '' : `<div class="bonus"><img src="coin.png" alt=""><div>Bu alışdan <b>${fmtS(b)}</b> qazanacaqsınız<br><small>≈ ${fmt(b * S.sencoin_rate)} bonus</small></div></div>`}
       <div class="rows">
         <div class="row"><span>Kod</span><span>${esc(p.code)}</span></div>
         <div class="row"><span>Kateqoriya</span><span>${esc(p.category ? p.category.name : '—')}</span></div>
         ${p.location ? `<div class="row"><span>Məkan</span><span>${esc(p.location)}</span></div>` : ''}
-        <div class="row"><span>Status</span><span><span class="chip ${p.status}">${STATUS_LABEL[p.status]}</span></span></div>
+        ${isP(p) ? `<div class="row"><span>Status</span><span><span class="chip ${p.status}">${STATUS_LABEL[p.status]}</span></span></div>` : `<div class="row"><span>Növ</span><span>${esc(KIND_LBL[p.kind] || '')}</span></div>`}
+        ${isP(p) ? '' : Object.entries(p.attrs || {}).filter(([k, v]) => ATTR_LBL[k] && v).map(([k, v]) => `<div class="row"><span>${ATTR_LBL[k]}</span><span>${esc(v)}</span></div>`).join('')}
+        ${!isP(p) && p.attrs && p.attrs.map ? `<div class="row"><span>Xəritə</span><span><a href="${esc(/^https?:/.test(p.attrs.map) ? p.attrs.map : '#')}" target="_blank" rel="noopener" style="color:var(--g);font-weight:700">Aç</a></span></div>` : ''}
       </div>
     </div>
     ${p.description ? `<div class="pcard"><h3 style="margin:0 0 8px">Təsvir</h3><div class="desc">${esc(p.description)}</div></div>` : ''}
+    ${isP(p) ? '' : `<div class="pcard" id="reqbox">${reqForm(p)}</div>`}
     <div style="height:70px"></div>
     <div class="actionbar">
-      <button class="btn btn-o btn-lg" data-act="order" data-id="${p.id}" ${dis}>Sifariş et</button>
-      <button class="btn btn-g btn-lg" data-act="add" data-id="${p.id}" ${dis}>Səbətə əlavə et</button>
+      ${isP(p) ? `<button class="btn btn-o btn-lg" data-act="order" data-id="${p.id}" ${dis}>Sifariş et</button>
+      <button class="btn btn-g btn-lg" data-act="add" data-id="${p.id}" ${dis}>Səbətə əlavə et</button>` : kindBar(p)}
     </div></div></div>`;
+  if (!isP(p)) initReq(p);
   const sl = $('#slider'), dots = $('#sdots');
   if (dots) sl.addEventListener('scroll', () => { const i = Math.round(sl.scrollLeft / sl.clientWidth); $$('i', dots).forEach((d, k) => d.classList.toggle('on', k === i)); }, { passive: true });
+}
+const REQ_T = { custom: ['Sifariş ver', 'Nə istəyirsiniz?'], property_sale: ['Baxışa yazıl', 'Baxış üçün'], property_month: ['Sorğu göndər', 'İcarə sorğusu'], property_day: ['Yer ayır', 'Rezerv'], service: ['Yer ayır', 'Qeydiyyat'] };
+function kindBar(p) {
+  const ph = p.attrs && p.attrs.phone ? String(p.attrs.phone).replace(/\D/g, '') : '';
+  const wa = `<a class="btn btn-o btn-lg" href="${waLink(`Salam, bu elan haqqında məlumat almaq istəyirəm:\n${p.name}\nKod: ${p.code}`)}" target="_blank" rel="noopener">WhatsApp</a>`;
+  if (p.kind === 'business') return (ph ? `<a class="btn btn-o btn-lg" href="tel:+${ph}">Zəng et</a>` : '') + wa;
+  return wa + `<button class="btn btn-g btn-lg" data-act="reqgo">${REQ_T[p.kind][0]}</button>`;
+}
+ACTIONS.reqgo = () => { const b = $('#reqbox'); if (b) { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = b.querySelector('input,textarea'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 400); } };
+function reqForm(p) {
+  if (p.kind === 'business') return '';
+  const me = (typeof ME !== 'undefined' && ME) ? ME : null, k = p.kind;
+  const inp = (n, l, t = 'text', x = '') => `<div class="field"><label>${l}</label><input name="${n}" type="${t}" ${x}></div>`;
+  const ta = (n, l) => `<div class="field"><label>${l}</label><textarea name="${n}" rows="3"></textarea></div>`;
+  let f = '';
+  if (!me) f += inp('name', 'Adınız *', 'text', 'required') + inp('phone', 'Telefon *', 'tel', 'required inputmode="tel" placeholder="000 000 00 00"');
+  if (k === 'custom') f += ta('what', 'Nə istəyirsiniz? *').replace('<textarea', '<textarea required') + inp('size', 'Ölçü / say') + inp('budget', 'Büdcəniz (₼)') + inp('deadline', 'Nə vaxta lazımdır') + ta('note', 'Əlavə qeyd');
+  if (k === 'property_sale') f += inp('slot', 'Baxış üçün sizə əlverişli gün və saat') + ta('note', 'Qeyd');
+  if (k === 'property_month') f += inp('slot', 'Köçmək istədiyiniz tarix') + inp('guests', 'Neçə nəfər qalacaq') + ta('note', 'Qeyd');
+  if (k === 'property_day') f += `<div class="two"><div class="field"><label>Giriş *</label><input name="date_from" type="date" required></div><div class="field"><label>Çıxış *</label><input name="date_to" type="date" required></div></div><div id="bookinfo" class="hint"></div>` + inp('guests', 'Qonaq sayı') + ta('note', 'Qeyd');
+  if (k === 'service') f += inp('slot', 'Tarix və vaxt *', 'text', 'required placeholder="məs: sabah 15:00"') + ta('note', 'Qeyd');
+  return `<h3 style="margin:0 0 10px">${REQ_T[k][1]}</h3><form class="form" id="reqf" style="padding:0">${f}<div id="reqmsg"></div><button class="btn btn-g btn-lg">${REQ_T[k][0]}</button><div class="hint" style="margin-top:8px">Sorğunu göndərdikdən sonra WhatsApp açılacaq. Təsdiq və ödəniş Senmark ilə razılaşdırılır.</div></form>`;
+}
+async function initReq(p) {
+  const form = $('#reqf'); if (!form) return;
+  let booked = [];
+  if (p.kind === 'property_day') {
+    try { const r = await sb.rpc('sm_booked_ranges', { p_product: p.id }); booked = r.data || []; } catch (e) { }
+    const today = new Date().toISOString().slice(0, 10), a = form.date_from, b = form.date_to; a.min = today; b.min = today;
+    const info = () => { const d1 = a.value, d2 = b.value; const bi = $('#bookinfo');
+      const busy = booked.length ? 'Dolu tarixlər: ' + booked.map(x => `${x.from.split('-').reverse().join('.')} – ${x.to.split('-').reverse().join('.')}`).join(', ') + '<br>' : '';
+      if (d1 && d2 && d2 > d1) { const n = Math.round((new Date(d2) - new Date(d1)) / 864e5), clash = booked.some(x => x.from < d2 && x.to > d1);
+        bi.innerHTML = busy + (clash ? '<b style="color:#d0342c">Seçdiyiniz tarixlər doludur</b>' : `${n} gecə × ${fmt(p.price)} = <b>${fmt(n * p.price)}</b>`); } else bi.innerHTML = busy + 'Giriş və çıxış tarixini seçin';
+    };
+    a.onchange = () => { if (a.value && (!b.value || b.value <= a.value)) { const d = new Date(a.value); d.setDate(d.getDate() + 1); b.value = d.toISOString().slice(0, 10); } b.min = a.value || today; info(); }; b.onchange = info; info();
+  }
+  form.onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(form), det = {}; f.forEach((v, k) => { if (String(v).trim()) det[k] = String(v).trim(); });
+    if (det.phone) { const n = normPhone(det.phone); if (!n) { $('#reqmsg').innerHTML = '<div class="err">Telefon düzgün deyil</div>'; return; } det.phone = n; }
+    const btn = form.querySelector('button.btn-g'); btn.disabled = true;
+    const { data, error } = await sb.rpc('sm_place_request', { p_product: p.id, p_details: det });
+    if (error) { btn.disabled = false; $('#reqmsg').innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
+    const L = [`Salam, ${REQ_T[p.kind][0].toLowerCase()} istəyirəm:`, `Elan: ${p.name}`, `Kod: ${p.code}`];
+    if (det.date_from) L.push(`Tarix: ${det.date_from.split('-').reverse().join('.')} – ${det.date_to.split('-').reverse().join('.')} (${data.qty} gecə, ${fmt(data.total)})`);
+    [['what', 'İstək'], ['size', 'Ölçü / say'], ['budget', 'Büdcə'], ['deadline', 'Nə vaxta'], ['slot', 'Vaxt'], ['guests', 'Qonaq / nəfər'], ['note', 'Qeyd']].forEach(([k, t]) => { if (det[k]) L.push(`${t}: ${det[k]}`); });
+    if (det.name) L.push(`Ad: ${det.name}`); if (det.phone) L.push(`Telefon: ${det.phone}`);
+    location.href = waLink(L.join('\n'));
+  };
 }
 ACTIONS.share = async el => {
   const p = PROD[el.dataset.id]; if (!p) return;
@@ -478,7 +537,6 @@ function drawAuth(mode, msg = '') {
       ${reg ? '' : `<button type="button" class="linkb" data-act="forgot">Parolu unutmusunuz?</button>`}
       ${reg ? `<div class="hint-b">${icon('gift', 18)}<span>Qeydiyyatdan sonra bonus kartınız <b>avtomatik</b> yaradılır və Kabinetdə görünür.</span></div>
       <details class="has-card"><summary>Mağazadan bonus kartım var</summary><div class="field" style="margin-top:8px"><label>16 rəqəmli kart nömrəsi</label><input name="card" inputmode="numeric" placeholder="Kart nömrəsini yazın"><div class="note" style="margin-top:4px">Mağazada sizə kart verilibsə, nömrəsini yazın — toplanmış bonuslarınız hesabınıza bağlanacaq.</div></div></details>
-      <div class="field"><label>Satıcı kodu (ixtiyari)</label><input name="scode" placeholder="sen00000" autocapitalize="none" autocomplete="off" value="${esc(getSCode())}"></div>
       <label class="agree"><input type="checkbox" name="agree" required><span><a href="#/legal/privacy">Məxfilik siyasəti</a> və <a href="#/legal/terms">İstifadə şərtləri</a> ilə razıyam</span></label>` : ''}
       <button class="btn btn-g btn-lg" type="submit">${reg ? 'Qeydiyyatdan keç' : 'Daxil ol'}</button>
     </form>
@@ -503,7 +561,7 @@ async function submitAuth(reg, f) {
   const email = `${phone}@senmark.app`, password = f.get('pw');
   try {
     if (reg) {
-      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { first_name: f.get('fn').trim(), last_name: f.get('ln').trim(), phone, card: String(f.get('card') || '').replace(/\D/g, ''), seller_code: String(f.get('scode') || '').trim().toLowerCase() } } });
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { first_name: f.get('fn').trim(), last_name: f.get('ln').trim(), phone, card: String(f.get('card') || '').replace(/\D/g, ''), seller_code: getSCode() } } });
       if (error) {
         const m = /already|registered/i.test(error.message) ? 'Bu nömrə ilə hesab artıq mövcuddur. Daxil olun.'
           : /database error/i.test(error.message) ? 'Bu nömrə ilə mağazada kart açılıb. Kart nömrənizi düzgün daxil edin və ya bizimlə əlaqə saxlayın.' : error.message;
