@@ -2,6 +2,10 @@
 const $top = $('#top'), $home = $('#view-home'), $view = $('#view'), $nav = $('#nav'), $q = $('#q');
 const PROD = {};            // id -> məhsul keşi
 let CATS = null;            // kateqoriyalar keşi
+/* Satıcı linki: ?s=sen12345 */
+try { const q = new URLSearchParams(location.search).get('s'); if (q && /^sen\d{3,8}$/i.test(q.trim())) localStorage.setItem('sm_scode', q.trim().toLowerCase()); } catch (e) { /* yaddaş yoxdur */ }
+const getSCode = () => { try { return localStorage.getItem('sm_scode') || ''; } catch (e) { return ''; } };
+const clearSCode = () => { try { localStorage.removeItem('sm_scode'); } catch (e) { /* */ } };
 let ME = null;              // daxil olmuş istifadəçinin profili
 let curName = '', routeToken = 0, homeBuilt = false, homeScroll = 0, cartUseS = false;
 
@@ -310,7 +314,7 @@ function buildMessage(entries, info) {
   const type = typeOf(entries[0].p), svc = type === 'service';
   const noun = svc ? 'xidmət' : 'məhsul';
   const L = [];
-  const no = info && info.order_no ? `\nSifariş №: ${info.order_no}` : '';
+  const no = '';
   const used = info && Number(info.sencoin_used) > 0 ? Number(info.sencoin_used) : 0;
   const desc = p => (p.description || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   if (entries.length === 1) {
@@ -445,6 +449,7 @@ async function loadMe() {
     }
     if (error) PROFILE_ERR = error.message;
     ME = data || false;
+    if (ME && ME.role === 'user' && getSCode()) { const c = getSCode(); clearSCode(); sb.rpc('sm_use_code', { p_code: c }).then(() => {}, () => {}); }
   } catch (e) { ME = false; PROFILE_ERR = e && e.message || ''; }
 }
 async function renderCabinet(token) {
@@ -468,11 +473,12 @@ function drawAuth(mode, msg = '') {
       ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
       ${reg ? `<div class="field"><label>Ad</label><input name="fn" required autocomplete="given-name"></div>
       <div class="field"><label>Soyad</label><input name="ln" required autocomplete="family-name"></div>` : ''}
-      <div class="field"><label>Telefon nömrəsi</label><input name="ph" type="tel" inputmode="tel" placeholder="0XX XXX XX XX" required autocomplete="tel"></div>
+      <div class="field"><label>Telefon nömrəsi</label><input name="ph" type="tel" inputmode="tel" placeholder="000 000 00 00" required autocomplete="tel"></div>
       <div class="field"><label>Parol</label><div class="pw"><input name="pw" type="password" minlength="6" required autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="Ən azı 6 simvol"><button type="button" class="eye" data-act="eye" aria-label="Parolu göstər">${icon('eye', 22)}</button></div></div>
       ${reg ? '' : `<button type="button" class="linkb" data-act="forgot">Parolu unutmusunuz?</button>`}
       ${reg ? `<div class="hint-b">${icon('gift', 18)}<span>Qeydiyyatdan sonra bonus kartınız <b>avtomatik</b> yaradılır və Kabinetdə görünür.</span></div>
       <details class="has-card"><summary>Mağazadan bonus kartım var</summary><div class="field" style="margin-top:8px"><label>16 rəqəmli kart nömrəsi</label><input name="card" inputmode="numeric" placeholder="Kart nömrəsini yazın"><div class="note" style="margin-top:4px">Mağazada sizə kart verilibsə, nömrəsini yazın — toplanmış bonuslarınız hesabınıza bağlanacaq.</div></div></details>
+      <div class="field"><label>Satıcı kodu (ixtiyari)</label><input name="scode" placeholder="sen00000" autocapitalize="none" autocomplete="off" value="${esc(getSCode())}"></div>
       <label class="agree"><input type="checkbox" name="agree" required><span><a href="#/legal/privacy">Məxfilik siyasəti</a> və <a href="#/legal/terms">İstifadə şərtləri</a> ilə razıyam</span></label>` : ''}
       <button class="btn btn-g btn-lg" type="submit">${reg ? 'Qeydiyyatdan keç' : 'Daxil ol'}</button>
     </form>
@@ -497,7 +503,7 @@ async function submitAuth(reg, f) {
   const email = `${phone}@senmark.app`, password = f.get('pw');
   try {
     if (reg) {
-      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { first_name: f.get('fn').trim(), last_name: f.get('ln').trim(), phone, card: String(f.get('card') || '').replace(/\D/g, '') } } });
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { first_name: f.get('fn').trim(), last_name: f.get('ln').trim(), phone, card: String(f.get('card') || '').replace(/\D/g, ''), seller_code: String(f.get('scode') || '').trim().toLowerCase() } } });
       if (error) {
         const m = /already|registered/i.test(error.message) ? 'Bu nömrə ilə hesab artıq mövcuddur. Daxil olun.'
           : /database error/i.test(error.message) ? 'Bu nömrə ilə mağazada kart açılıb. Kart nömrənizi düzgün daxil edin və ya bizimlə əlaqə saxlayın.' : error.message;
@@ -513,6 +519,7 @@ async function submitAuth(reg, f) {
         return drawAuth('login', m);
       }
     }
+    clearSCode();
     toast('Xoş gəldiniz!');
     ME = null; route();
   } catch (e) { drawAuth(reg ? 'reg' : 'login', 'Bağlantı xətası. Yenidən cəhd edin.'); }
@@ -539,6 +546,7 @@ async function drawCabinet(token) {
     <div class="note" style="text-align:center">${esc(name)} · ${showPhone(p.phone)}</div>
     <div class="balance"><img src="coin.png" alt=""><div><small>Sencoin balansınız</small><b>${fmtS(p.sencoin)}</b><small>≈ ${fmt(p.sencoin * S.sencoin_rate)} · 1 Sencoin = ${S.sencoin_rate.toFixed(2)} ₼</small></div></div>
     <div class="note" style="padding:0 18px 6px">Hər alışdan ${S.bonus_percent}% bonus Sencoin ilə hesabınıza yazılır. Kartı və ya QR-ı mağazada göstərin.</div>
+    ${['admin', 'warehouse'].includes(p.role) ? '' : `<div class="codebox"><b>Satıcı və ya komanda kodu</b><div class="tb" style="padding:8px 0 0"><input class="inp" id="ucode" placeholder="sen00000" autocapitalize="none" autocomplete="off"><button class="btn btn-g" data-act="usecode">Təsdiqlə</button></div><div id="ucmsg"></div></div>`}
     <div class="tabs"><button class="on" data-act="ctab" data-t="tx">Bonuslar</button><button data-act="ctab" data-t="ord">Sifarişlər</button></div>
     <div id="ctab"><div class="sentinel"><div class="spin"></div></div></div>
     <div class="group-t" style="padding-top:14px">Məlumat</div>
@@ -564,11 +572,19 @@ function drawCabTab(t) {
     box.innerHTML = cabData.tx.length ? `<div class="list">${cabData.tx.map(x => `<div class="li"><span class="grow">${esc(x.note || (x.kind === 'earn' ? 'Bonus qazanıldı' : 'Sencoin ödənişi'))}<small>${fmtDate(x.created_at)}</small></span><span class="${x.sencoin >= 0 ? 'plus' : 'minus'}">${x.sencoin >= 0 ? '+' : ''}${fmtS(x.sencoin)}</span></div>`).join('')}</div>`
       : emptyBox('Hələ bonus əməliyyatı yoxdur');
   } else {
-    box.innerHTML = cabData.od.length ? `<div class="list">${cabData.od.map(o => `<div class="li"><span class="grow"><b>Sifariş №${o.order_no}</b> · ${fmt(o.total)}<small>${fmtDate(o.created_at)}${o.bonus_sencoin > 0 ? ' · +' + fmtS(o.bonus_sencoin) : ''}</small></span><span class="statp st-${o.status}">${ORDER_LABEL[o.status]}</span></div>`).join('')}</div>`
+    box.innerHTML = cabData.od.length ? `<div class="list">${cabData.od.map(o => `<div class="li"><span class="grow"><b>Sifariş</b> · ${fmt(o.total)}<small>${fmtDate(o.created_at)}${o.bonus_sencoin > 0 ? ' · +' + fmtS(o.bonus_sencoin) : ''}</small></span><span class="statp st-${o.status}">${ORDER_LABEL[o.status]}</span></div>`).join('')}</div>`
       : emptyBox('Hələ sifariş yoxdur');
   }
 }
 ACTIONS.ctab = el => drawCabTab(el.dataset.t);
+ACTIONS.usecode = async () => {
+  const v = ($('#ucode').value || '').trim(), box = $('#ucmsg'); if (!v) return;
+  box.innerHTML = '<div class="note">Yoxlanılır…</div>';
+  const { data, error } = await sb.rpc('sm_use_code', { p_code: v });
+  if (error) { box.innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
+  clearSCode(); $('#ucode').value = '';
+  box.innerHTML = `<div class="okmsg">${data && data.kind === 'team' ? 'Sorğunuz göndərildi. Admin təsdiqlədikdən sonra komandaya qoşulursunuz.' : data && data.same ? 'Bu satıcıya artıq bağlısınız.' : 'Satıcı kodu qəbul edildi.'}</div>`;
+};
 ACTIONS.logout = async () => { await sb.auth.signOut(); ME = null; cartUseS = false; toast('Çıxış edildi'); route(); };
 ACTIONS.chpw = () => drawChPw();
 function drawChPw(msg = '', ok = false) {

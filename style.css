@@ -383,3 +383,7 @@ body .cat.catpic:active{transform:scale(.97);background:none}
 .v-cats,.v-cats .cats.catsp{background:#fff}
 .v-cats{min-height:100vh}
 @media (min-width:900px){.cats.catsp{grid-template-columns:repeat(4,1fr);max-width:980px;margin:0 auto;gap:14px;padding:26px}}
+.codebox{margin:6px 14px 4px;background:#fff;border:1px solid #e3ebe6;border-radius:14px;padding:12px 14px}
+.codebox b{font-size:14px}
+.codebox .tb{display:flex;gap:8px}
+body.dark .codebox{background:#16241d;border-color:#24382d}
