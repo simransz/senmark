@@ -10,6 +10,7 @@ let ME = null;              // daxil olmuş istifadəçinin profili
 let curName = '', routeToken = 0, homeBuilt = false, homeScroll = 0, cartUseS = false;
 
 const SEL = '*, category:sm_categories(slug,name)';
+const getVid = () => { try { let v = localStorage.getItem('sm_vid'); if (!v) { v = 'v' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); localStorage.setItem('sm_vid', v); } return v; } catch (e) { return 'v' + Math.random().toString(36).slice(2, 14); } };
 const KIND_LBL = { custom: 'Sifarişlə hazırlanır', property_sale: 'Satılır', property_month: 'Aylıq icarə', property_day: 'Günlük kirayə', service: 'Xidmət', business: 'Biznes' };
 const ATTR_LBL = { lead: 'Hazırlanma müddəti', rooms: 'Otaq sayı', area: 'Sahə (m²)', floor: 'Mərtəbə', address: 'Ünvan', deposit: 'Depozit (₼)', beds: 'Çarpayı sayı', guests: 'Maks. qonaq', checkin: 'Giriş saatı', checkout: 'Çıxış saatı', hours: 'İş saatları', phone: 'Telefon' };
 const isP = p => !p.kind || p.kind === 'product';
@@ -273,7 +274,7 @@ async function renderProduct(token, id) {
   if (token !== routeToken) return;
   if (!p) { $view.innerHTML = topbar('Məhsul') + emptyBox('Məhsul tapılmadı'); return; }
   PROD[p.id] = p;
-  if (!sessionStorage.getItem('v_' + id)) { sessionStorage.setItem('v_' + id, '1'); sb.rpc('sm_inc_view', { pid: id }); }
+  if (!sessionStorage.getItem('v_' + id)) { sessionStorage.setItem('v_' + id, '1'); sb.rpc('sm_track', { p_vid: getVid(), p_product: id }); }
   const imgs = (p.images || []).slice(0, 8);
   const dis = p.status === 'sold_out' ? 'disabled' : '';
   const disc = p.old_price && Number(p.old_price) > Number(p.price);
@@ -749,5 +750,6 @@ async function route() {
   history.replaceState({ d: 0 }, '');
   sb.auth.onAuthStateChange(() => { ME = null; });
   await loadSettings();
+  if (!sessionStorage.getItem('v_site')) { sessionStorage.setItem('v_site', '1'); try { sb.rpc('sm_track', { p_vid: getVid() }); } catch (e) { } }
   route();
 })();

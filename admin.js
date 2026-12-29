@@ -69,6 +69,18 @@ const closeModal = () => { $('#modal').innerHTML = ''; };
 ACT.close = closeModal;
 
 /* ---------- Panel ---------- */
+function trafficBlock(tr) {
+  if (!tr) return '<div class="sec-title"><h2>Ən çox baxılan</h2></div><div class="list">' + ((window.STATS_TOP || []).map(p => `<div class="li"><span class="grow">${esc(p.name)}</span><span>${icon('eye', 16)} ${p.views}</span></div>`).join('') || '<div class="li">—</div>') + '</div>';
+  const D = tr.days || [], today = D[0] && D[0].day === new Date(Date.now() + 4 * 36e5).toISOString().slice(0, 10) ? D[0] : { visitors: 0, hits: 0 };
+  const lst = a => (a || []).map(p => `<div class="li"><span class="grow">${esc(p.name)}<small>${esc(p.code)} · ${p.uniq} nəfər</small></span><span>${icon('eye', 16)} ${p.views}</span></div>`).join('') || '<div class="li">—</div>';
+  return `<div class="sec-title"><h2>Sayt trafiki</h2></div><div class="cards"><div class="stat"><small>Bu gün ziyarətçi</small><b>${today.visitors}</b><small>${today.hits} giriş</small></div><div class="stat"><small>Son 7 gün (cəmi ziyarət)</small><b>${D.slice(0, 7).reduce((a, x) => a + Number(x.visitors), 0)}</b></div></div>
+    <div class="list">${D.map(x => `<div class="li"><span class="grow">${x.day.split('-').reverse().join('.')}</span><span>${x.visitors} nəfər · ${x.hits} giriş</span></div>`).join('') || '<div class="li">Hələ məlumat yoxdur</div>'}</div>
+    <div class="hint" style="margin:6px 12px">Admin, satıcı və anbardar baxışları sayılmır.</div>
+    <div class="sec-title"><h2>Ən çox baxılan məhsullar</h2></div>
+    <div class="tabs2" style="display:flex;gap:6px;padding:0 12px 8px">${[['d1', 'Bu gün'], ['d7', '7 gün'], ['d30', '30 gün']].map(([k, tx]) => `<button class="btn ${k === 'd7' ? 'btn-g' : 'btn-o'}" data-a="trtab" data-k="${k}" style="width:auto;flex:1">${tx}</button>`).join('')}</div>
+    <div class="list" id="trlist">${lst(tr.top.d7)}</div>`;
+}
+ACT.trtab = el => { const k = el.dataset.k, tr = window.TRAF; $$('[data-a=trtab]').forEach(b => b.className = 'btn ' + (b === el ? 'btn-g' : 'btn-o')); $('#trlist').innerHTML = (tr.top[k] || []).map(p => `<div class="li"><span class="grow">${esc(p.name)}<small>${esc(p.code)} · ${p.uniq} nəfər</small></span><span>${icon('eye', 16)} ${p.views}</span></div>`).join('') || '<div class="li">—</div>'; };
 function profitBlock(pf, c) {
   if (!pf) return '';
   const P = pf.periods, net = x => Number(x.revenue) - Number(x.cost) - Number(x.comm) - Number(x.bonus), per = (t, x) => `<div class="stat"><small>${t} (${x.orders} sifariş)</small><b style="color:${net(x) >= 0 ? 'var(--gd)' : '#d0342c'}">${fmt(net(x))}</b><small>satış ${fmt(x.revenue)} − alış ${fmt(x.cost)} − satıcı ${fmt(x.comm)} − bonus ${fmt(x.bonus)}</small></div>`;
@@ -82,7 +94,7 @@ function profitBlock(pf, c) {
 }
 async function vStats() {
   const [{ data: s, error }, { data: recent }, { data: d }] = await Promise.all([sb.rpc('sm_stats'), sb.from('sm_orders').select('*').order('created_at', { ascending: false }).limit(5), sb.rpc('sm_daily_sales', { p_days: 14 })]);
-  const { data: pf } = await sb.rpc('sm_profit'); window.RECENT = recent || [];
+  const { data: pf } = await sb.rpc('sm_profit'); const { data: tr } = await sb.rpc('sm_traffic'); window.TRAF = tr; window.STATS_TOP = (typeof s !== 'undefined' && s && s.top_viewed) || []; window.RECENT = recent || [];
   if (error) throw error;
   const c = (t, v) => `<div class="stat"><small>${t}</small><b>${v}</b></div>`;
   const dd = d || { days: [] };
@@ -93,7 +105,7 @@ async function vStats() {
     ${c('Satış (ümumi)', fmt(s.revenue_total))}${c('Satış (bu ay)', fmt(s.revenue_month))}${c('Müştəri', s.customers)}${c('Verilmiş bonus', fmtS(s.sencoin_issued))}
     <div class="stat" style="grid-column:span 2"><small>Müştərilərdəki aktiv Sencoin (öhdəlik)</small><b>${fmtS(s.sencoin_balance)} ≈ ${fmt(s.sencoin_balance * S.sencoin_rate)}</b></div></div>
     <div class="sec-title"><h2>Son sifarişlər</h2></div>${(recent || []).map(orderCard).join('') || '<div class="empty">Sifariş yoxdur</div>'}
-    <div class="sec-title"><h2>Ən çox baxılan</h2></div><div class="list">${(s.top_viewed || []).map(p => `<div class="li"><span class="grow">${esc(p.name)}</span><span>${icon('eye', 16)} ${p.views}</span></div>`).join('') || '<div class="li">—</div>'}</div>`;
+    ${trafficBlock(window.TRAF)}</div>`;
 }
 
 /* ---------- Məhsullar ---------- */
