@@ -1,9 +1,9 @@
 /* Senmark — Admin paneli */
 const A = $('#app');
 let CATS = [], tab = 'stats', ORD_FILTER = 'all', SUP = [], ROLE = 'user', TABS = [];
-const ALL_TABS = [['stats', 'Panel', 'admin'], ['products', 'Məhsullar', 'admin,warehouse'], ['stock', 'Anbar', 'admin,warehouse'], ['orders', 'Sifarişlər', 'admin,seller,warehouse'], ['sale', 'Satış', 'admin,seller'], ['wallet', 'Balans', 'seller'], ['team', 'Komanda', 'seller'], ['sellers', 'Satıcılar', 'admin'], ['customers', 'Müştərilər', 'admin'], ['suppliers', 'Mağazalar', 'admin'], ['banners', 'Bannerlər', 'admin'], ['log', 'Jurnal', 'admin'], ['settings', 'Parametrlər', 'admin']];
+const ALL_TABS = [['mine', 'Panel', 'seller,warehouse'], ['stats', 'Panel', 'admin'], ['products', 'Məhsullar', 'admin,warehouse'], ['stock', 'Anbar', 'admin,warehouse'], ['orders', 'Sifarişlər', 'admin,seller,warehouse'], ['sale', 'Satış', 'admin,seller'], ['wallet', 'Balans', 'seller'], ['team', 'Komanda', 'seller'], ['sellers', 'Satıcılar', 'admin'], ['customers', 'Müştərilər', 'admin'], ['suppliers', 'Mağazalar', 'admin'], ['banners', 'Bannerlər', 'admin'], ['log', 'Jurnal', 'admin'], ['settings', 'Parametrlər', 'admin']];
 const ROLE_LABEL = { admin: 'Admin', seller: 'Satıcı', warehouse: 'Anbardar', user: 'Müştəri' };
-const START_TAB = { admin: 'stats', seller: 'sale', warehouse: 'stock' };
+const START_TAB = { admin: 'stats', seller: 'mine', warehouse: 'mine' };
 const ACT = {};
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (el && ACT[el.dataset.a]) { e.preventDefault(); ACT[el.dataset.a](el, e); } });
 const spin = '<div class="sentinel"><div class="spin"></div></div>';
@@ -48,7 +48,7 @@ ACT.site = () => { location.href = './'; };
 ACT.out = async () => { await sb.auth.signOut(); loginView(); };
 ACT.tab = el => { tab = el.dataset.k; $$('.atabs button').forEach(b => b.classList.toggle('on', b.dataset.k === tab)); show(); };
 function show() {
-  const f = { stats: vStats, products: vProducts, stock: vStock, orders: vOrders, sale: vSale, wallet: vWallet, team: vTeam, sellers: vSellers, customers: vCustomers, suppliers: vSuppliers, banners: vBanners, log: vLog, settings: vSettings }[tab];
+  const f = { mine: vMine, stats: vStats, products: vProducts, stock: vStock, orders: vOrders, sale: vSale, wallet: vWallet, team: vTeam, sellers: vSellers, customers: vCustomers, suppliers: vSuppliers, banners: vBanners, log: vLog, settings: vSettings }[tab];
   $('#pane').innerHTML = spin; f().catch(e => { $('#pane').innerHTML = `<div class="err" style="margin:12px">${esc(errMsg(e))}</div>`; });
 }
 function modal(html) {
@@ -94,7 +94,7 @@ async function loadP() {
 }
 async function loadSup() { if (ROLE !== 'admin') { SUP = []; return; } const { data } = await sb.from('sm_suppliers').select('*').order('name'); SUP = data || []; }
 ACT.pnew = async () => { await loadSup(); pForm(null, null); };
-ACT.pedit = async el => { const p = PL[el.dataset.id]; await loadSup(); const cr = ROLE === 'admin' ? (await sb.from('sm_product_costs').select('*').eq('product_id', p.id).maybeSingle()).data : null; pForm(p, cr); };
+ACT.pedit = async el => { let p = PL[el.dataset.id]; if (!p || p.price == null) { p = (await sb.from('sm_products').select('*').eq('id', el.dataset.id).single()).data; PL[p.id] = p; } await loadSup(); const cr = ROLE === 'admin' ? (await sb.from('sm_product_costs').select('*').eq('product_id', p.id).maybeSingle()).data : null; pForm(p, cr); };
 ACT.ptoggle = async el => { const p = PL[el.dataset.id]; const { error } = await sb.from('sm_products').update({ is_active: !p.is_active }).eq('id', p.id); if (error) toast(error.message); loadP(); };
 ACT.pdel = async el => {
   if (!confirm('Məhsul həmişəlik silinsin?')) return;
@@ -164,7 +164,7 @@ function pForm(p, cr) {
       const { error: e2 } = await sb.from('sm_product_costs').upsert({ product_id: pid, supplier_id: parseInt(f.get('supplier_id')) || null, supplier_price: f.get('supplier_price') !== '' ? parseFloat(f.get('supplier_price')) : null, cost: parseFloat(cv) });
       if (e2) { $('#pmsg').innerHTML = `<div class="err">Məhsul yadda qaldı, amma alış qiyməti yazılmadı: ${esc(e2.message)}</div>`; return; }
     } else if (p && cr) { await sb.from('sm_product_costs').delete().eq('product_id', pid); }
-    closeModal(); toast('Yadda saxlandı'); loadP();
+    closeModal(); toast('Yadda saxlandı'); if (tab === 'stock') loadS(); else loadP();
   };
 }
 function drawThumbs() {
@@ -231,24 +231,31 @@ ACT.csv = () => {
 let SALE_CUST = null;
 async function vSale() {
   SALE_CUST = null;
-  $('#pane').innerHTML = `<div class="panel"><h3>Mağaza satışı</h3><p class="note">Müştərini kart nömrəsi, telefon və ya adla tapın. Məbləğ yazılanda bonus avtomatik hesablanır.</p>
+  $('#pane').innerHTML = `<div class="panel"><h3>Mağaza satışı</h3><p class="note">Müştərini kart nömrəsi, telefon və ya adla tapın. Yeni müştəridirsə, kart yaradın.</p>
     <div class="tb" style="padding:10px 0 0"><input class="inp" id="cs" placeholder="Kart / telefon / ad"><button class="btn btn-g" data-a="cfind">Tap</button>${'BarcodeDetector' in window ? `<button class="btn btn-grey" data-a="scan">${icon('scan', 18)}</button>` : ''}</div>
+    <button class="btn btn-o btn-lg" style="margin-top:10px" data-a="cnew">${icon('plus', 16)} Yeni müştəri (kart aç)</button>
     <div id="cres"></div></div><div id="salebox"></div>`;
   $('#cs').onkeydown = e => { if (e.key === 'Enter') ACT.cfind(); };
+  showCust(null);
 }
-ACT.cfind = async () => {
-  const t = clean($('#cs').value); if (!t) return;
-  const d = t.replace(/\D/g, '');
-  let f = `first_name.ilike.%${t}%,last_name.ilike.%${t}%`;
-  if (d.length >= 4) f += `,card_number.like.%${d}%,phone.like.%${d.replace(/^0/, '')}%`;
-  const { data } = await sb.from('sm_profiles').select('*').or(f).limit(10);
+const custRow = c => `<div class="li" style="padding:10px 0"><span class="grow"><b>${esc([c.first_name, c.last_name].join(' '))}</b><small>${showPhone(c.phone)} · ${showCard(c.card_number)}</small></span><span>${fmtS(c.sencoin)}</span><button class="btn btn-o" style="width:auto" data-a="cpick" data-id="${c.id}">Seç</button></div>`;
+async function showCust(t) {
+  let q = sb.from('sm_profiles').select('*').limit(10);
+  if (t) { const d = t.replace(/\D/g, ''); let f = `first_name.ilike.%${t}%,last_name.ilike.%${t}%`; if (d.length >= 4) f += `,card_number.like.%${d}%,phone.like.%${d.replace(/^0/, '')}%`; q = q.or(f); }
+  else q = q.order('created_at', { ascending: false }).limit(6);
+  const { data } = await q; const box = $('#cres'); if (!box) return;
   window.CR = {}; (data || []).forEach(c => CR[c.id] = c);
-  $('#cres').innerHTML = (data || []).map(c => `<div class="li" style="padding:10px 0"><span class="grow"><b>${esc([c.first_name, c.last_name].join(' '))}</b><small>${showPhone(c.phone)} · ${showCard(c.card_number)}</small></span><span>${fmtS(c.sencoin)}</span><button class="btn btn-o" style="width:auto" data-a="cpick" data-id="${c.id}">Seç</button></div>`).join('')
-    + `<button class="btn btn-grey" style="margin-top:10px" data-a="cnew">${icon('plus', 16)} Yeni müştəri / kart aç</button>`;
-};
+  box.innerHTML = (t ? '' : '<div class="sec-title" style="padding:12px 0 0"><h2 style="font-size:15px">Son müştərilər</h2></div>')
+    + ((data || []).map(custRow).join('') || (t ? `<div class="hint" style="margin-top:10px">«${esc(t)}» tapılmadı. Yeni müştəri kimi yarada bilərsiniz.</div>` : ''));
+}
+ACT.cfind = () => { const t = clean($('#cs').value); showCust(t || null); };
 ACT.cpick = el => { SALE_CUST = CR[el.dataset.id]; saleForm(); };
-ACT.cnew = () => modal(`<h2>Yeni müştəri</h2><form class="form" id="nf" style="padding:0"><div class="field"><label>Ad</label><input name="fn" required></div><div class="field"><label>Soyad</label><input name="ln" required></div>
-  <div class="field"><label>Telefon</label><input name="ph" type="tel" required></div><div id="nmsg"></div><div class="two"><button type="button" class="btn btn-grey btn-lg" data-a="close">Ləğv et</button><button class="btn btn-g btn-lg">Yarat</button></div></form>`);
+ACT.cnew = () => {
+  const t = (($('#cs') && $('#cs').value) || '').trim(), isNum = /^[\d\s+()-]{7,}$/.test(t);
+  const parts = isNum ? [] : t.split(/\s+/).filter(Boolean);
+  modal(`<h2>Yeni müştəri</h2><form class="form" id="nf" style="padding:0"><div class="field"><label>Ad</label><input name="fn" required value="${esc(parts[0] || '')}"></div><div class="field"><label>Soyad</label><input name="ln" required value="${esc(parts.slice(1).join(' '))}"></div>
+  <div class="field"><label>Telefon</label><input name="ph" type="tel" required inputmode="tel" placeholder="0XX XXX XX XX" value="${isNum ? esc(t) : ''}"></div><div class="hint">Kart nömrəsi avtomatik verilir. Müştəri sonra bu nömrə ilə saytda qeydiyyatdan keçsə, kartı və balansı özünə bağlanır.</div><div id="nmsg"></div><div class="two"><button type="button" class="btn btn-grey btn-lg" data-a="close">Ləğv et</button><button class="btn btn-g btn-lg">Yarat və satışa keç</button></div></form>`);
+};
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'nf') return; e.preventDefault();
   const f = new FormData(e.target), ph = normPhone(f.get('ph'));
@@ -258,20 +265,27 @@ document.addEventListener('submit', async e => {
   closeModal(); SALE_CUST = data; if (tab === 'sale') saleForm(); else show();
 });
 function saleForm() {
-  const c = SALE_CUST;
-  $('#salebox').innerHTML = `<div class="panel"><h3>${esc([c.first_name, c.last_name].join(' '))}</h3><p class="note">Kart: ${showCard(c.card_number)} · Balans: <b>${fmtS(c.sencoin)}</b> (≈ ${fmt(c.sencoin * S.sencoin_rate)})</p>
-    <form class="form" id="sf" style="padding:10px 0 0"><div class="field"><label>Satış məbləği (₼)</label><input name="amt" id="amt" type="number" step="0.01" min="0.01" required></div>
-    <div class="field"><label>Sencoin ilə ödəniş (maks. ${c.sencoin})</label><input name="use" id="use" type="number" step="0.01" min="0" max="${c.sencoin}" value="0"></div>
-    <div class="field"><label>Qeyd</label><input name="note"></div><div class="hint" id="prev">Bonus: —</div><div id="smsg"></div><button class="btn btn-g btn-lg">Satışı qeyd et</button></form></div>`;
-  const upd = () => { const a = parseFloat($('#amt').value) || 0, u = parseFloat($('#use').value) || 0; const cash = Math.max(a - u * S.sencoin_rate, 0); $('#prev').innerHTML = `Nağd hissə: <b>${fmt(cash)}</b> → bonus: <b>${fmtS(Math.round(cash * S.bonus_percent / 100 / S.sencoin_rate * 100) / 100)}</b>`; };
-  $('#amt').oninput = upd; $('#use').oninput = upd;
+  const c = SALE_CUST, bal = Number(c.sencoin) || 0, rate = S.sencoin_rate, pct = S.bonus_percent;
+  $('#cres').innerHTML = '';
+  $('#salebox').innerHTML = `<div class="panel"><div class="h" style="display:flex;gap:8px;align-items:center"><div class="grow"><h3 style="margin:0">${esc([c.first_name, c.last_name].join(' '))}</h3><p class="note" style="margin:4px 0 0">${showPhone(c.phone)} · Kart: ${showCard(c.card_number)}</p></div><button class="btn btn-grey" style="width:auto" data-a="tab" data-k="sale">Dəyiş</button></div>
+    <div class="hint" style="margin-top:10px">Balans: <b>${fmtS(bal)}</b> (≈ ${fmt(bal * rate)})</div>
+    <form class="form" id="sf" style="padding:10px 0 0"><div class="field"><label>Satış məbləği (₼)</label><input name="amt" id="amt" type="number" step="0.01" min="0.01" required inputmode="decimal" autofocus></div>
+    ${bal > 0 ? `<div class="field"><label>Sencoin ilə ödəniş (maks. ${bal})</label><div class="tb" style="padding:0"><input name="use" id="use" class="inp" type="number" step="0.01" min="0" max="${bal}" value="0" inputmode="decimal"><button type="button" class="btn btn-grey" style="width:auto" data-a="useall">Hamısı</button></div></div>` : '<input type="hidden" name="use" id="use" value="0">'}
+    <div class="field"><label>Qeyd</label><input name="note"></div><div class="hint" id="prev">Məbləği yazın</div><div id="smsg"></div><button class="btn btn-g btn-lg">Satışı qeyd et</button></form></div>`;
+  const calc = () => { const a = parseFloat($('#amt').value) || 0; let u = parseFloat($('#use').value) || 0; const maxU = Math.min(bal, a / rate); if (u > maxU) u = maxU;
+    const cash = Math.max(a - u * rate, 0), bonus = Math.round(cash * pct / 100 / rate * 100) / 100; return { a, u, cash, bonus }; };
+  const upd = () => { const { a, u, cash, bonus } = calc();
+    $('#prev').innerHTML = a > 0 ? `Müştəri ödəyir: <b>${fmt(cash)}</b>${u > 0 ? ` + ${fmtS(u)}` : ''}<br>Yazılacaq bonus: <b>${fmtS(bonus)}</b> · yeni balans: <b>${fmtS(bal - u + bonus)}</b>` : 'Məbləği yazın'; };
+  $('#amt').oninput = upd; $('#use').oninput = upd; window.SALE_UPD = upd;
   $('#sf').onsubmit = async e => {
-    e.preventDefault(); const f = new FormData(e.target);
-    const { data, error } = await sb.rpc('sm_shop_sale', { p_profile: c.id, p_amount: parseFloat(f.get('amt')), p_use_sencoin: parseFloat(f.get('use')) || 0, p_note: f.get('note') || null });
-    if (error) { $('#smsg').innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
-    $('#salebox').innerHTML = `<div class="panel"><div class="okmsg">Satış №${data.order_no} qeyd edildi. Müştəriyə <b>${fmtS(data.bonus)}</b> bonus yazıldı.</div><button class="btn btn-g btn-lg" style="margin-top:12px" data-a="tab" data-k="sale">Yeni satış</button></div>`;
+    e.preventDefault(); const f = new FormData(e.target), { a, u, bonus } = calc();
+    const btn = e.target.querySelector('button.btn-g'); btn.disabled = true;
+    const { data, error } = await sb.rpc('sm_shop_sale', { p_profile: c.id, p_amount: a, p_use_sencoin: u, p_note: f.get('note') || null });
+    if (error) { btn.disabled = false; $('#smsg').innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
+    $('#salebox').innerHTML = `<div class="panel"><div class="okmsg">Satış №${data.order_no} qeyd edildi.<br>${esc([c.first_name, c.last_name].join(' '))}: <b>${fmt(a)}</b>${u > 0 ? ` (o cümlədən ${fmtS(u)} ilə)` : ''}<br>Bonus: <b>${fmtS(data.bonus)}</b> · yeni balans: <b>${fmtS(bal - u + Number(data.bonus))}</b></div><button class="btn btn-g btn-lg" style="margin-top:12px" data-a="tab" data-k="sale">Yeni satış</button></div>`;
   };
 }
+ACT.useall = () => { const a = parseFloat($('#amt').value) || 0, u = $('#use'), max = parseFloat(u.max) || 0; u.value = Math.round(Math.min(max, a ? a / S.sencoin_rate : max) * 100) / 100; if (window.SALE_UPD) SALE_UPD(); };
 let stream = null;
 ACT.scan = async () => {
   modal(`<h2>QR skan</h2><video id="vid" playsinline muted></video><button class="btn btn-grey btn-lg" style="margin-top:10px" data-a="scanstop">Bağla</button>`);
@@ -299,7 +313,7 @@ async function loadC() {
   const { data } = await q; const box = $('#clist'); if (!box) return;
   window.CR = {}; (data || []).forEach(c => CR[c.id] = c);
   box.innerHTML = (data || []).map(c => `<div class="ac"><div class="h"><div class="grow"><b>${esc([c.first_name, c.last_name].join(' ') || '—')}</b>${c.role && c.role !== 'user' ? ` <span class="chip order_only">${ROLE_LABEL[c.role] || c.role}</span>` : ''}${c.user_id ? '' : ' <span class="chip sold_out">Hesabsız</span>'}<small>${showPhone(c.phone)} · ${showCard(c.card_number)}</small></div><b style="color:#7a5200">${fmtS(c.sencoin)}</b></div>
-    <div class="acts"><button class="btn btn-o" data-a="chist" data-id="${c.id}">Tarixçə</button><button class="btn btn-grey" data-a="cadj" data-id="${c.id}">Balansı düzəlt</button>${c.user_id ? `<button class="btn btn-grey" data-a="cpw" data-id="${c.id}">Parolu dəyiş</button><button class="btn btn-grey" data-a="crole" data-id="${c.id}">Rol</button>` : ''}</div></div>`).join('') || '<div class="empty">Müştəri yoxdur</div>';
+    <div class="acts g2"><button class="btn btn-o" data-a="chist" data-id="${c.id}">Tarixçə</button><button class="btn btn-grey" data-a="cadj" data-id="${c.id}">Balansı düzəlt</button>${c.user_id ? `<button class="btn btn-grey" data-a="cpw" data-id="${c.id}">Parolu dəyiş</button><button class="btn btn-grey" data-a="crole" data-id="${c.id}">Rol</button>` : ''}</div></div>`).join('') || '<div class="empty">Müştəri yoxdur</div>';
 }
 ACT.chist = async el => {
   const c = CR[el.dataset.id];
@@ -307,11 +321,19 @@ ACT.chist = async el => {
   modal(`<h2>${esc([c.first_name, c.last_name].join(' '))}</h2><div class="list" style="margin:0 0 10px">${(data || []).map(x => `<div class="li"><span class="grow">${esc(x.note || x.kind)}<small>${fmtDate(x.created_at)}${x.staff_name ? ' · ' + esc(x.staff_name) : ''}</small></span><span class="${x.sencoin >= 0 ? 'plus' : 'minus'}">${x.sencoin >= 0 ? '+' : ''}${x.sencoin}</span></div>`).join('') || '<div class="li">Əməliyyat yoxdur</div>'}</div><button class="btn btn-grey btn-lg" data-a="close">Bağla</button>`);
 };
 ACT.cadj = el => {
-  const c = CR[el.dataset.id];
-  modal(`<h2>Balansı düzəlt</h2><form class="form" id="af" style="padding:0" data-id="${c.id}"><div class="hint">${esc([c.first_name, c.last_name].join(' '))} · hazırkı: ${fmtS(c.sencoin)}</div>
-    <div class="field"><label>Sencoin (+ artırmaq, − azaltmaq)</label><input name="v" type="number" step="0.01" required></div><div class="field"><label>Səbəb</label><input name="n" required></div><div id="amsg"></div>
+  const c = CR[el.dataset.id], cur = Number(c.sencoin) || 0;
+  modal(`<h2>Balansı düzəlt</h2><form class="form" id="af" style="padding:0" data-id="${c.id}"><div class="hint">${esc([c.first_name, c.last_name].join(' '))} · hazırkı: <b>${fmtS(cur)}</b> ≈ ${fmt(cur * S.sencoin_rate)}</div>
+    <div class="seg"><label><input type="radio" name="d" value="1" checked><span>+ Artır</span></label><label><input type="radio" name="d" value="-1"><span>− Azalt</span></label></div>
+    <div class="field"><label>Neçə Sencoin?</label><input name="v" id="av" type="number" step="0.01" min="0.01" required inputmode="decimal"></div>
+    <div class="chips">${['Texniki səhv', 'Yoxlama', 'Hədiyyə', 'Geri qaytarma', 'Cərimə'].map(t => `<button type="button" class="chip order_only" data-a="anote" data-t="${t}">${t}</button>`).join('')}</div>
+    <div class="field"><label>Səbəb</label><input name="n" id="an" required></div><div class="hint" id="apv"></div><div id="amsg"></div>
     <div class="two"><button type="button" class="btn btn-grey btn-lg" data-a="close">Ləğv et</button><button class="btn btn-g btn-lg">Təsdiqlə</button></div></form>`);
+  const upd = () => { const v = parseFloat($('#av').value), d = parseFloat($('#af [name=d]:checked').value);
+    $('#apv').innerHTML = v > 0 ? `Yeni balans: <b>${fmtS(cur + d * v)}</b>` : ''; };
+  $('#af').addEventListener('input', upd); $('#af').addEventListener('change', upd);
+  window.ACUR = cur;
 };
+ACT.anote = el => { $('#an').value = el.dataset.t; };
 ACT.crole = el => {
   const c = CR[el.dataset.id];
   modal(`<h2>Rol təyin et</h2><form class="form" id="rf" style="padding:0" data-id="${c.id}"><div class="hint">${esc([c.first_name, c.last_name].join(' '))} · ${showPhone(c.phone)}</div>
@@ -338,27 +360,46 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'af') return; e.preventDefault(); const f = new FormData(e.target);
-  const { error } = await sb.rpc('sm_adjust_balance', { p_profile: e.target.dataset.id, p_sencoin: parseFloat(f.get('v')), p_note: f.get('n') });
+  const d = parseFloat(f.get('d')), v = Math.abs(parseFloat(f.get('v')));
+  if (d < 0 && v > window.ACUR) { $('#amsg').innerHTML = `<div class="err">Balansdan çox azalda bilməzsiniz (hazırkı: ${fmtS(window.ACUR)})</div>`; return; }
+  const { error } = await sb.rpc('sm_adjust_balance', { p_profile: e.target.dataset.id, p_sencoin: d * v, p_note: f.get('n') });
   if (error) { $('#amsg').innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
   closeModal(); toast('Balans yeniləndi'); loadC();
 });
 
 /* ---------- Anbar ---------- */
 let SQ = '';
+let SF = 'all', SDATA = [];
 async function vStock() {
-  $('#pane').innerHTML = `<div class="tb"><input class="inp" id="sq" placeholder="Axtar: ad / kod" value="${esc(SQ)}"></div><div id="slist">${spin}</div>`;
+  $('#pane').innerHTML = `<div class="tb"><input class="inp" id="sq" placeholder="Axtar: ad / kod" value="${esc(SQ)}">${ROLE === 'admin' || ROLE === 'warehouse' ? `<button class="btn btn-g" data-a="pnew">${icon('plus', 18)} Yeni</button>` : ''}</div>
+    <div id="ssum"></div><div class="chips lf" id="sflt"></div><div id="slist">${spin}</div>`;
   $('#sq').oninput = e => { SQ = e.target.value; clearTimeout(vStock.t); vStock.t = setTimeout(loadS, 350); };
   loadS();
 }
 async function loadS() {
-  let q = sb.from('sm_products').select('id,code,name,stock,status,images,is_active').order('name').limit(200);
+  let q = sb.from('sm_products').select('id,code,name,stock,status,images,is_active').order('name').limit(500);
   const t = clean(SQ); if (t) q = q.or(`name.ilike.%${t}%,code.ilike.%${t}%`);
   const { data, error } = await q; const box = $('#slist'); if (!box) return;
   if (error) { box.innerHTML = `<div class="err" style="margin:12px">${esc(error.message)}</div>`; return; }
-  box.innerHTML = (data || []).map(p => `<div class="ac"><div class="h"><div class="th">${p.images && p.images[0] ? `<img src="${esc(p.images[0])}">` : icon('image', 26)}</div>
-    <div class="grow"><b>${esc(p.name)}</b><small>${esc(p.code)} · <span class="chip ${p.status}">${STATUS_LABEL[p.status]}</span>${p.is_active ? '' : ' <span class="chip sold_out">Gizli</span>'}</small>${p.stock <= 2 && p.status !== 'order_only' ? '<small class="low">Az qalıb</small>' : ''}</div></div>
-    <div class="stk"><button class="btn btn-grey" data-a="sminus" data-id="${p.id}">−</button><input class="inp" type="number" min="0" step="1" id="st_${p.id}" value="${p.stock}"><button class="btn btn-grey" data-a="splus" data-id="${p.id}">+</button><button class="btn btn-g" data-a="ssave" data-id="${p.id}">Yadda saxla</button></div></div>`).join('') || '<div class="empty">Məhsul tapılmadı</div>';
+  SDATA = data || []; drawS();
 }
+const sLow = p => p.status !== 'order_only' && p.stock > 0 && p.stock <= 2, sOut = p => p.status !== 'order_only' && p.stock <= 0;
+function drawS() {
+  const box = $('#slist'); if (!box) return;
+  const all = SDATA, low = all.filter(sLow).length, out = all.filter(sOut).length;
+  $('#ssum').innerHTML = `<div class="cards" style="padding-bottom:0"><div class="stat"><small>Cəmi məhsul</small><b>${all.length}</b></div><div class="stat"><small>Ümumi qalıq (ədəd)</small><b>${all.reduce((a, p) => a + (p.stock || 0), 0)}</b></div><div class="stat"><small>Az qalıb</small><b style="color:#d98a00">${low}</b></div><div class="stat"><small>Qurtarıb</small><b style="color:#d0342c">${out}</b></div></div>`;
+  $('#sflt').innerHTML = [['all', 'Hamısı'], ['low', 'Az qalıb'], ['out', 'Qurtarıb'], ['ok', 'Mövcud']].map(([k, t]) => `<button class="chip ${SF === k ? 'on' : ''}" data-a="sflt" data-k="${k}">${t}</button>`).join('');
+  let list = all.filter(p => SF === 'all' || (SF === 'low' && sLow(p)) || (SF === 'out' && sOut(p)) || (SF === 'ok' && p.stock > 2));
+  list = list.slice().sort((a, b) => (a.stock - b.stock) || a.name.localeCompare(b.name));
+  box.innerHTML = list.map(p => `<div class="ac" id="sc_${p.id}"><div class="h"><div class="th">${p.images && p.images[0] ? `<img src="${esc(p.images[0])}">` : icon('image', 26)}</div>
+    <div class="grow"><b>${esc(p.name)}</b><small>${esc(p.code)} · <span class="chip ${p.status}">${STATUS_LABEL[p.status]}</span>${p.is_active ? '' : ' <span class="chip sold_out">Gizli</span>'}</small>${sLow(p) ? '<small class="low">Az qalıb</small>' : sOut(p) ? '<small class="low">Qurtarıb</small>' : ''}</div>
+    <div style="text-align:right"><small style="display:block">Qalıq</small><b style="font-size:26px">${p.stock}</b></div></div>
+    <div class="stk"><button class="btn btn-grey" data-a="sminus" data-id="${p.id}">−</button><input class="inp" type="number" min="0" step="1" id="st_${p.id}" value="${p.stock}" data-orig="${p.stock}"><button class="btn btn-grey" data-a="splus" data-id="${p.id}">+</button><button class="btn btn-g" data-a="ssave" data-id="${p.id}">Yadda saxla</button></div>
+    <div class="acts g3"><button class="btn btn-grey" data-a="sadd" data-id="${p.id}" data-n="5">+5</button><button class="btn btn-grey" data-a="sadd" data-id="${p.id}" data-n="10">+10</button><button class="btn btn-o" data-a="pedit" data-id="${p.id}">Redaktə</button></div></div>`).join('') || '<div class="empty">Məhsul tapılmadı</div>';
+  window.PL = window.PL || {}; all.forEach(p => { PL[p.id] = Object.assign(PL[p.id] || {}, p); });
+}
+ACT.sflt = el => { SF = el.dataset.k; drawS(); };
+ACT.sadd = el => { const i = $('#st_' + el.dataset.id); i.value = (parseInt(i.value) || 0) + parseInt(el.dataset.n); };
 ACT.sminus = el => { const i = $('#st_' + el.dataset.id); i.value = Math.max((parseInt(i.value) || 0) - 1, 0); };
 ACT.splus = el => { const i = $('#st_' + el.dataset.id); i.value = (parseInt(i.value) || 0) + 1; };
 ACT.ssave = async el => {
@@ -369,9 +410,16 @@ ACT.ssave = async el => {
 /* ---------- Mağazalar (təchizatçılar) ---------- */
 async function vSuppliers() {
   await loadSup(); window.SP = {}; SUP.forEach(x => SP[x.id] = x);
-  $('#pane').innerHTML = `<div class="tb"><button class="btn btn-g" style="flex:1" data-a="snew">${icon('plus', 18)} Yeni mağaza</button></div><div class="hint" style="margin:0 12px 10px">Hər mağaza ilə razılaşdığınız endirimi bir dəfə yazın. Məhsul əlavə edəndə mağazanı seçib onun qiymətini yazmaq kifayətdir, alış qiyməti avtomatik çıxır.</div>`
-    + SUP.map(x => `<div class="ac"><div class="h"><div class="grow"><b>${esc(x.name)}</b>${x.is_active ? '' : ' <span class="chip sold_out">Passiv</span>'}<small>Razılaşdırılmış endirim: <b>${x.discount_pct}%</b>${x.phone ? ' · ' + esc(x.phone) : ''}</small>${x.note ? `<small>${esc(x.note)}</small>` : ''}</div></div>
-    <div class="acts"><button class="btn btn-o" data-a="sedit" data-id="${x.id}">Redaktə</button><button class="btn btn-red" data-a="sdel" data-id="${x.id}">${icon('trash', 16)}</button></div></div>`).join('') || '<div class="empty">Mağaza yoxdur</div>';
+  const { data: cs } = await sb.from('sm_product_costs').select('supplier_id,cost');
+  const cnt = {}, sum = {}; (cs || []).forEach(c => { if (c.supplier_id) { cnt[c.supplier_id] = (cnt[c.supplier_id] || 0) + 1; sum[c.supplier_id] = (sum[c.supplier_id] || 0) + Number(c.cost); } });
+  const list = SUP.slice().sort((a, b) => (b.is_active - a.is_active) || a.name.localeCompare(b.name));
+  $('#pane').innerHTML = `<div style="padding:12px 12px 0"><button class="btn btn-g btn-lg" data-a="snew" style="width:100%">${icon('plus', 20)} Yeni mağaza əlavə et</button></div>
+    <div class="hint" style="margin:10px 12px">Hər mağaza ilə razılaşdığınız endirimi bir dəfə yazın. Məhsul əlavə edəndə mağazanı seçib onun qiymətini yazmaq kifayətdir, alış qiyməti avtomatik çıxır.</div>`
+    + list.map(x => `<div class="ac"><div class="h"><div class="grow"><b style="font-size:16px">${esc(x.name)}</b>${x.is_active ? '' : ' <span class="chip sold_out">Passiv</span>'}${x.phone ? `<small><a href="tel:+${x.phone.replace(/\D/g, '')}" style="color:var(--g);font-weight:700">${esc(x.phone)}</a></small>` : ''}${x.note ? `<small>${esc(x.note)}</small>` : ''}</div>
+      <div style="text-align:right"><small style="display:block">Endirim</small><b style="color:var(--gd);font-size:20px">${x.discount_pct}%</b></div></div>
+      <div class="kv"><div><small>Məhsul sayı</small><b>${cnt[x.id] || 0}</b></div><div><small>Alış cəmi</small><b>${fmt(sum[x.id] || 0)}</b></div></div>
+      <div class="acts g2"><button class="btn btn-o" data-a="sedit" data-id="${x.id}">${icon('edit', 16)} Redaktə</button><button class="btn btn-red" data-a="sdel" data-id="${x.id}">${icon('trash', 16)} Sil</button></div></div>`).join('')
+    || '<div class="empty">Hələ mağaza yoxdur. Yuxarıdakı düymə ilə birincini əlavə edin.</div>';
 }
 ACT.snew = () => sForm(null);
 ACT.sedit = el => sForm(SP[el.dataset.id]);
@@ -402,67 +450,188 @@ function sForm(x) {
 
 /* ---------- Jurnal ---------- */
 let LQ = '';
+const LCAT = { sales: ['Satışlar', '#1a7a54', ['Mağaza satışı']], orders: ['Sifarişlər', '#1b6fb5', ['Sifariş statusu']],
+  products: ['Məhsul / anbar', '#d98a00', ['Yeni məhsul', 'Məhsul silindi', 'Məhsul göstərildi', 'Məhsul gizlədildi', 'Qiymət dəyişdi', 'Anbar qalığı']],
+  customers: ['Müştəri / balans', '#6a3fb5', ['Yeni müştəri kartı', 'Balans düzəlişi']],
+  sellers: ['Satıcı / ödəniş', '#8a5a00', ['Satıcı faizi', 'Satıcıya ödəniş', 'Pul çıxarma sorğusu', 'Referal əlavə edildi', 'Ödəniş sorğusu rədd edildi']],
+  access: ['Rol / parol', '#d0342c', ['Rol dəyişdi', 'Parol dəyişdi']] };
+const LF = { cat: 'all', who: '', days: 0, n: 100 };
+const lcatOf = a => Object.keys(LCAT).find(k => LCAT[k][2].includes(a)) || 'orders';
+const LWORD = { new: 'Yeni', confirmed: 'Təsdiqləndi', completed: 'Tamamlandı', cancelled: 'Ləğv edildi', seller: 'Satıcı', warehouse: 'Anbardar', admin: 'Admin', user: 'Müştəri' };
+const lTr = t => String(t || '').replace(/→ (new|confirmed|completed|cancelled|seller|warehouse|admin|user)$/, (m, w) => '→ ' + LWORD[w]);
 async function vLog() {
-  $('#pane').innerHTML = `<div class="tb"><input class="inp" id="lq" placeholder="Axtar: şəxs / əməliyyat" value="${esc(LQ)}"></div><div id="llist">${spin}</div>`;
-  $('#lq').oninput = e => { LQ = e.target.value; clearTimeout(vLog.t); vLog.t = setTimeout(loadL, 350); };
+  $('#pane').innerHTML = `<div class="tb"><input class="inp" id="lq" placeholder="Axtar: şəxs / əməliyyat / məbləğ" value="${esc(LQ)}"></div>
+    <div class="chips lf"><button class="chip ${LF.cat === 'all' ? 'on' : ''}" data-a="lcat" data-k="all">Hamısı</button>${Object.entries(LCAT).map(([k, v]) => `<button class="chip ${LF.cat === k ? 'on' : ''}" data-a="lcat" data-k="${k}"><i style="background:${v[1]}"></i>${v[0]}</button>`).join('')}</div>
+    <div class="tb" style="padding-top:0"><select class="inp" id="lwho"><option value="">Bütün şəxslər</option></select><select class="inp" id="ldays">${[[0, 'Bütün vaxt'], [1, 'Bu gün'], [7, 'Son 7 gün'], [30, 'Son 30 gün']].map(([d, t]) => `<option value="${d}" ${LF.days === d ? 'selected' : ''}>${t}</option>`).join('')}</select><button class="btn btn-grey" data-a="lcsv">CSV</button></div>
+    <div id="llist">${spin}</div>`;
+  $('#lq').oninput = e => { LQ = e.target.value; LF.n = 100; clearTimeout(vLog.t); vLog.t = setTimeout(loadL, 350); };
+  $('#lwho').onchange = e => { LF.who = e.target.value; LF.n = 100; loadL(); };
+  $('#ldays').onchange = e => { LF.days = +e.target.value; LF.n = 100; loadL(); };
+  const { data: names } = await sb.from('sm_audit').select('actor_name').order('at', { ascending: false }).limit(500);
+  const u = [...new Set((names || []).map(x => x.actor_name).filter(Boolean))];
+  const w = $('#lwho'); if (w) w.innerHTML = '<option value="">Bütün şəxslər</option>' + u.map(n => `<option ${n === LF.who ? 'selected' : ''}>${esc(n)}</option>`).join('');
   loadL();
 }
-async function loadL() {
-  let q = sb.from('sm_audit').select('*').order('at', { ascending: false }).limit(200);
+ACT.lcat = el => { LF.cat = el.dataset.k; LF.n = 100; vLog(); };
+ACT.lmore = () => { LF.n += 100; loadL(); };
+async function lQuery(limit) {
+  let q = sb.from('sm_audit').select('*').order('at', { ascending: false }).limit(limit);
+  if (LF.cat !== 'all') q = q.in('action', LCAT[LF.cat][2]);
+  if (LF.who) q = q.eq('actor_name', LF.who);
+  if (LF.days) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (LF.days - 1)); q = q.gte('at', d.toISOString()); }
   const t = clean(LQ); if (t) q = q.or(`actor_name.ilike.%${t}%,action.ilike.%${t}%,details.ilike.%${t}%`);
-  const { data, error } = await q; const box = $('#llist'); if (!box) return;
-  if (error) { box.innerHTML = `<div class="err" style="margin:12px">${esc(error.message)}</div>`; return; }
-  box.innerHTML = `<div class="list">${(data || []).map(x => `<div class="li"><span class="grow"><b>${esc(x.action)}</b><small>${esc(x.details || '')}</small><small>${esc(x.actor_name || '—')} · ${fmtDate(x.at)}</small></span></div>`).join('') || '<div class="li">Qeyd yoxdur</div>'}</div>`;
+  return q;
 }
+async function loadL() {
+  const { data, error } = await lQuery(LF.n); const box = $('#llist'); if (!box) return;
+  if (error) { box.innerHTML = `<div class="err" style="margin:12px">${esc(error.message)}</div>`; return; }
+  const day = x => new Date(x.at).toLocaleDateString('en-GB', { timeZone: 'Asia/Baku', day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '.');
+  const hm = x => new Date(x.at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Baku', hour: '2-digit', minute: '2-digit', hour12: false });
+  const today = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Baku', day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '.');
+  let last = '', html = '';
+  (data || []).forEach(x => { const d = day(x); if (d !== last) { last = d; html += `<div class="ldate">${d === today ? 'Bu gün · ' : ''}${d}</div>`; }
+    const c = LCAT[lcatOf(x.action)];
+    html += `<div class="li lrow" style="border-left:4px solid ${c[1]}"><span class="grow"><b>${esc(x.action)}</b><small>${esc(lTr(x.details))}</small><small><span class="who">${esc(x.actor_name || 'Sistem')}</span> · ${hm(x)}</small></span></div>`; });
+  box.innerHTML = `<div class="hint" style="margin:0 12px 8px">${(data || []).length} əməliyyat göstərilir</div><div class="list">${html || '<div class="li">Qeyd tapılmadı</div>'}</div>`
+    + ((data || []).length >= LF.n ? '<div style="padding:12px"><button class="btn btn-o btn-lg" style="width:100%" data-a="lmore">Daha çox göstər</button></div>' : '');
+}
+ACT.lcsv = async () => {
+  const { data } = await lQuery(2000); const rows = [['Tarix', 'Şəxs', 'Əməliyyat', 'Təfərrüat']];
+  (data || []).forEach(x => rows.push([fmtDate(x.at), x.actor_name || '', x.action, lTr(x.details)]));
+  const csv = '\ufeff' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'jurnal.csv'; a.click();
+};
 
 /* ---------- Bannerlər ---------- */
 const LINKS = [['#/list/premium', 'Premium məhsullar'], ['#/places', 'Sevimli məkanlar'], ['#/cat/xidmetler', 'Xidmətlər'], ['#/list/sale', 'Endirimlər'], ['#/cabinet', 'Bonuslar / kabinet'], ['#/list/new', 'Yeni məhsullar'], ['#/cats', 'Kateqoriyalar']];
+const BN_ICONS = [['crown', 'Premium'], ['pin', 'Məkan'], ['tools', 'Xidmət'], ['percent', 'Endirim'], ['coin', 'Bonus'], ['gift', 'Hədiyyə'], ['star', 'Ulduz'], ['sparkle', 'Yenilik'], ['home', 'Ev']];
+const BN_COLORS = ['#0a7d12', '#14573c', '#1a7a54', '#d98a00', '#1b6fb5', '#d0342c', '#8a5a00', '#6a3fb5', '#222222'];
+const bnLinkName = l => (LINKS.find(x => x[0] === l) || [0, l || '—'])[1];
+const bnPrev = b => `<div class="bprev"><a class="banner" style="background-color:${esc(b.color || '#0a9a14')};${b.image_url ? `background-image:linear-gradient(90deg,rgba(0,0,0,.45),rgba(0,0,0,.05)),url('${esc(b.image_url)}')` : `background-image:linear-gradient(135deg,${esc(b.color || '#0a9a14')},rgba(0,0,0,.28))`}"><h3>${esc(b.title || 'Başlıq')}</h3><p>${esc(b.subtitle || '')}</p><span class="b-ic">${icon(b.icon || 'star', 44)}</span></a></div>`;
 async function vBanners() {
   const { data } = await sb.from('sm_banners').select('*').order('sort');
-  window.BN = {}; (data || []).forEach(b => BN[b.id] = b);
-  $('#pane').innerHTML = `<div class="tb"><button class="btn btn-g" style="flex:1" data-a="bnew">${icon('plus', 18)} Yeni banner</button></div>` + (data || []).map(b => `<div class="ac"><div class="h"><div class="th" style="background:${esc(b.color)};color:#fff">${icon(b.icon || 'star', 26)}</div><div class="grow"><b>${esc(b.title)}</b><small>${esc(b.subtitle || '')} · sıra ${b.sort} ${b.is_active ? '' : '· gizli'}</small></div></div>
-    <div class="acts"><button class="btn btn-o" data-a="bedit" data-id="${b.id}">Redaktə</button><button class="btn btn-red" data-a="bdel" data-id="${b.id}">${icon('trash', 16)}</button></div></div>`).join('');
+  window.BNL = data || []; window.BN = {}; BNL.forEach(b => BN[b.id] = b);
+  $('#pane').innerHTML = `<div style="padding:12px 12px 0"><button class="btn btn-g btn-lg" data-a="bnew" style="width:100%">${icon('plus', 20)} Yeni banner əlavə et</button></div>
+    <div class="hint" style="margin:10px 12px">Banner saytın ana səhifəsində yuxarıda sürüşən böyük kartdır. Sıranı ↑ ↓ düymələri ilə dəyişin. Gizlədilən banner saytda görünmür.</div>`
+    + BNL.map((b, i) => `<div class="ac">${bnPrev(b)}
+      <div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span class="chip ${b.is_active ? 'available' : 'sold_out'}">${b.is_active ? 'Aktiv' : 'Gizli'}</span><small style="display:inline">Keçid: ${esc(bnLinkName(b.link))} · sıra ${i + 1}</small></div>
+      <div class="acts g3"><button class="btn btn-grey" data-a="bup" data-id="${b.id}" ${i === 0 ? 'disabled' : ''}>↑ Yuxarı</button><button class="btn btn-grey" data-a="bdown" data-id="${b.id}" ${i === BNL.length - 1 ? 'disabled' : ''}>↓ Aşağı</button><button class="btn btn-grey" data-a="btog" data-id="${b.id}">${b.is_active ? 'Gizlət' : 'Göstər'}</button></div>
+      <div class="acts g2"><button class="btn btn-o" data-a="bedit" data-id="${b.id}">${icon('edit', 16)} Redaktə</button><button class="btn btn-red" data-a="bdel" data-id="${b.id}">${icon('trash', 16)} Sil</button></div></div>`).join('')
+    || '<div class="empty">Banner yoxdur. Yuxarıdakı düymə ilə əlavə edin.</div>';
 }
 ACT.bnew = () => bForm(null);
 ACT.bedit = el => bForm(BN[el.dataset.id]);
-ACT.bdel = async el => { if (!confirm('Banner silinsin?')) return; await sb.from('sm_banners').delete().eq('id', el.dataset.id); vBanners(); };
+ACT.bdel = async el => { if (!confirm('Banner silinsin?')) return; const { error } = await sb.from('sm_banners').delete().eq('id', el.dataset.id); toast(error ? error.message : 'Silindi'); vBanners(); };
+ACT.btog = async el => { const b = BN[el.dataset.id]; const { error } = await sb.from('sm_banners').update({ is_active: !b.is_active }).eq('id', b.id); toast(error ? error.message : (b.is_active ? 'Gizlədildi' : 'Göstərildi')); vBanners(); };
+async function bMove(id, d) {
+  const arr = BNL.slice(), i = arr.findIndex(x => String(x.id) === String(id)), k = i + d; if (k < 0 || k >= arr.length) return;
+  [arr[i], arr[k]] = [arr[k], arr[i]];
+  const res = await Promise.all(arr.map((b, n) => (b.sort !== (n + 1) * 10 ? sb.from('sm_banners').update({ sort: (n + 1) * 10 }).eq('id', b.id) : null)).filter(Boolean));
+  const er = res.find(r => r.error); if (er) toast(er.error.message); vBanners();
+}
+ACT.bup = el => bMove(el.dataset.id, -1);
+ACT.bdown = el => bMove(el.dataset.id, 1);
 function bForm(b) {
   let img = b ? b.image_url : null; const v = k => esc(b && b[k] != null ? b[k] : '');
-  modal(`<h2>${b ? 'Banneri redaktə et' : 'Yeni banner'}</h2><form class="form" id="bf" style="padding:0"><div class="field"><label>Başlıq</label><input name="title" required value="${v('title')}"></div><div class="field"><label>Alt yazı</label><input name="subtitle" value="${v('subtitle')}"></div>
-    <div class="field"><label>Keçid</label><select name="link">${LINKS.map(([k, t]) => `<option value="${k}" ${b && b.link === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-    <div class="two"><div class="field"><label>Rəng</label><input name="color" type="color" value="${b ? b.color : '#0a9a14'}" style="height:46px;padding:4px"></div><div class="field"><label>Sıra</label><input name="sort" type="number" value="${b ? b.sort : 10}"></div></div>
-    <div class="field"><label>İkon</label><select name="icon">${['crown', 'pin', 'tools', 'percent', 'coin', 'gift', 'star', 'sparkle', 'home'].map(i => `<option ${b && b.icon === i ? 'selected' : ''}>${i}</option>`).join('')}</select></div>
-    <div class="field"><label>Şəkil (istəyə bağlı)</label><div id="bimg" class="note">${img ? 'Şəkil var' : 'Yoxdur'}</div><label class="btn btn-o" style="margin-top:6px">Şəkil seç<input type="file" accept="image/*" id="bfile" hidden></label>${img ? '<button type="button" class="btn btn-grey" style="margin-top:6px" data-a="bimgrm">Şəkli sil</button>' : ''}</div>
-    <label class="cb"><input type="checkbox" name="is_active" ${!b || b.is_active ? 'checked' : ''}> Aktiv</label><div id="bmsg"></div>
+  const known = b ? LINKS.some(x => x[0] === b.link) : true;
+  const cur = { color: b ? b.color : '#0a7d12', icon: b ? (b.icon || 'star') : 'star' };
+  modal(`<h2>${b ? 'Banneri redaktə et' : 'Yeni banner'}</h2><div id="bpv"></div>
+    <form class="form" id="bf" style="padding:0"><div class="field"><label>Başlıq *</label><input name="title" required maxlength="40" value="${v('title')}" placeholder="məs. Yeni il endirimləri"></div>
+    <div class="field"><label>Alt yazı</label><input name="subtitle" maxlength="60" value="${v('subtitle')}" placeholder="məs. 50%-ə qədər"></div>
+    <div class="field"><label>Banner basanda hara getsin?</label><select name="linksel">${LINKS.map(([k, t]) => `<option value="${k}" ${b && b.link === k ? 'selected' : ''}>${t}</option>`).join('')}<option value="__c" ${known ? '' : 'selected'}>Başqa keçid yazmaq</option></select>
+      <input name="linkc" id="linkc" placeholder="məs. #/product/SM1001" value="${known ? '' : v('link')}" style="margin-top:6px;${known ? 'display:none' : ''}"></div>
+    <div class="field"><label>Rəng</label><div class="swatches">${BN_COLORS.map(c => `<button type="button" class="sw" data-a="bcol" data-c="${c}" style="background:${c}"></button>`).join('')}<input name="color" id="bcolor" type="color" value="${cur.color}"></div></div>
+    <div class="field"><label>İkon</label><div class="icgrid">${BN_ICONS.map(([k, t]) => `<label><input type="radio" name="icon" value="${k}" ${cur.icon === k ? 'checked' : ''}><span>${icon(k, 24)}<small>${t}</small></span></label>`).join('')}</div></div>
+    <div class="field"><label>Şəkil (istəyə bağlı)</label><div id="bimg" class="note">${img ? `<img src="${esc(img)}" style="width:100%;border-radius:12px">` : 'Yoxdur. Şəkil olmasa rəng və ikon göstərilir.'}</div><div class="hint">Tövsiyə olunan: enli şəkil, təxminən 1200×500, yazı şəklin ortasında olmasın.</div>
+      <label class="btn btn-o" style="margin-top:6px">Şəkil seç<input type="file" accept="image/*" id="bfile" hidden></label><button type="button" class="btn btn-grey" id="bimgrm" style="margin-top:6px;${img ? '' : 'display:none'}">Şəkli sil</button></div>
+    <label class="cb"><input type="checkbox" name="is_active" ${!b || b.is_active ? 'checked' : ''}> Saytda göstər</label><div id="bmsg"></div>
     <div class="two"><button type="button" class="btn btn-grey btn-lg" data-a="close">Ləğv et</button><button class="btn btn-g btn-lg">Yadda saxla</button></div></form>`);
-  ACT.bimgrm = () => { img = null; $('#bimg').textContent = 'Yoxdur'; };
-  $('#bfile').onchange = async e => { try { $('#bimg').textContent = 'Yüklənir…'; img = await upload(e.target.files[0]); $('#bimg').textContent = 'Şəkil yükləndi'; } catch (er) { $('#bmsg').innerHTML = `<div class="err">${esc(errMsg(er))}</div>`; } };
+  const f0 = () => $('#bf'), draw = () => { const f = new FormData(f0()); $('#bpv').innerHTML = bnPrev({ title: f.get('title'), subtitle: f.get('subtitle'), color: f.get('color'), icon: f.get('icon'), image_url: img }); };
+  const sync = () => { $$('.sw').forEach(x => x.classList.toggle('on', x.dataset.c.toLowerCase() === $('#bcolor').value.toLowerCase())); draw(); };
+  ACT.bcol = el => { $('#bcolor').value = el.dataset.c; sync(); };
+  f0().addEventListener('input', sync); f0().addEventListener('change', e => { if (e.target.name === 'linksel') $('#linkc').style.display = e.target.value === '__c' ? '' : 'none'; sync(); });
+  sync();
+  $('#bimgrm').onclick = () => { img = null; $('#bimg').textContent = 'Yoxdur. Şəkil olmasa rəng və ikon göstərilir.'; $('#bimgrm').style.display = 'none'; draw(); };
+  $('#bfile').onchange = async e => { try { $('#bimg').textContent = 'Yüklənir…'; img = await upload(e.target.files[0]); $('#bimg').innerHTML = `<img src="${esc(img)}" style="width:100%;border-radius:12px">`; $('#bimgrm').style.display = ''; draw(); } catch (er) { $('#bmsg').innerHTML = `<div class="err">${esc(errMsg(er))}</div>`; } };
   $('#bf').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
-    const row = { title: f.get('title').trim(), subtitle: f.get('subtitle').trim(), link: f.get('link'), color: f.get('color'), sort: parseInt(f.get('sort')) || 0, icon: f.get('icon'), is_active: !!f.get('is_active'), image_url: img };
+    const link = f.get('linksel') === '__c' ? (f.get('linkc').trim() || '#/') : f.get('linksel');
+    const maxSort = Math.max(0, ...(window.BNL || []).map(x => x.sort || 0));
+    const row = { title: f.get('title').trim(), subtitle: f.get('subtitle').trim(), link, color: f.get('color'), icon: f.get('icon') || 'star', is_active: !!f.get('is_active'), image_url: img };
+    if (!b) row.sort = maxSort + 10;
     const { error } = b ? await sb.from('sm_banners').update(row).eq('id', b.id) : await sb.from('sm_banners').insert(row);
     if (error) { $('#bmsg').innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
     closeModal(); toast('Yadda saxlandı'); vBanners();
   };
 }
 
+/* ---------- Satıcı / Anbardar paneli ---------- */
+ACT.go = el => { if (el.dataset.f) ORD_FILTER = el.dataset.f; ACT.tab({ dataset: { k: el.dataset.k } }); };
+async function vMine() { return ROLE === 'warehouse' ? vMineWh() : vMineSeller(); }
+async function vMineSeller() {
+  const [{ data: m, error }, { data: pid }] = await Promise.all([sb.rpc('sm_seller_me'), sb.rpc('sm_my_profile')]);
+  if (error) throw error;
+  const [{ data: mine }, { data: nw }] = await Promise.all([sb.from('sm_orders').select('*').eq('seller_id', pid).order('created_at', { ascending: false }).limit(60), sb.from('sm_orders').select('id').eq('status', 'new').limit(100)]);
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const done = (mine || []).filter(o => o.status === 'completed'), today = done.filter(o => new Date(o.completed_at) >= d0);
+  const tSum = today.reduce((a, o) => a + Number(o.total), 0), c = (t, v, x = '') => `<div class="stat"><small>${t}</small><b${x}>${v}</b></div>`;
+  $('#pane').innerHTML = `<div class="cards">${c('Balansım', fmt(m.balance), ' style="color:var(--gd)"')}${c('Çıxarıla bilər', fmt(m.available))}${c('Bu gün satışım (' + today.length + ')', fmt(tSum))}${c('Bu ay satışım', fmt(m.month_sales))}</div>
+    ${(nw || []).length ? `<div class="hint" style="margin:0 12px 10px;background:#fff7dc">Təsdiq gözləyən <b>${nw.length}</b> yeni sifariş var. <a href="#" data-a="go" data-k="orders" data-f="new" style="color:var(--g);font-weight:800">Bax →</a></div>` : ''}
+    <div class="acts g3" style="padding:0 12px"><button class="btn btn-g" data-a="go" data-k="sale">Yeni satış</button><button class="btn btn-o" data-a="go" data-k="wallet">Pul çıxar</button><button class="btn btn-o" data-a="go" data-k="team">Komanda</button></div>
+    <div class="hint" style="margin:12px">Faiziniz: <b>${m.pct}%</b> · komanda faizi: <b>${m.ref_pct}%</b>${m.referrer ? ' · sizi əlavə edən: <b>' + esc(m.referrer) + '</b>' : ''}</div>
+    <div class="sec-title"><h2>Son satışlarım</h2></div>${(mine || []).slice(0, 6).map(orderCard).join('') || '<div class="empty">Hələ satışınız yoxdur. «Yeni satış» düyməsi ilə başlayın.</div>'}`;
+}
+async function vMineWh() {
+  const [{ data: ps }, { data: os }] = await Promise.all([sb.from('sm_products').select('id,code,name,stock,status,images').limit(1000), sb.from('sm_orders').select('*').in('status', ['new', 'confirmed']).order('created_at', { ascending: true }).limit(50)]);
+  const all = ps || [], low = all.filter(sLow), out = all.filter(sOut), c = (t, v, x = '') => `<div class="stat"><small>${t}</small><b${x}>${v}</b></div>`;
+  const worst = all.filter(p => p.status !== 'order_only').sort((a, b) => a.stock - b.stock).slice(0, 6).filter(p => p.stock <= 2);
+  $('#pane').innerHTML = `<div class="cards">${c('Cəmi məhsul', all.length)}${c('Hazırlanacaq sifariş', (os || []).length, ' style="color:var(--gd)"')}${c('Az qalıb', low.length, ' style="color:#d98a00"')}${c('Qurtarıb', out.length, ' style="color:#d0342c"')}</div>
+    <div class="acts g3" style="padding:0 12px"><button class="btn btn-g" data-a="go" data-k="stock">Anbar</button><button class="btn btn-o" data-a="pnew">Yeni məhsul</button><button class="btn btn-o" data-a="go" data-k="orders" data-f="all">Sifarişlər</button></div>
+    <div class="sec-title"><h2>Hazırlanacaq sifarişlər</h2></div>${(os || []).map(o => `<div class="ac"><div class="h"><div class="grow"><b>№${o.order_no}</b> · ${esc(o.customer_name || 'Qonaq')} <span class="statp st-${o.status}">${ORDER_LABEL[o.status]}</span><small>${fmtDate(o.created_at)}</small></div></div>
+      <div style="margin-top:8px;font-size:15px">${(o.items || []).map(i => `<b>${i.qty} ədəd</b> · ${esc(i.name)} <small style="display:inline">(${esc(i.code)})</small>`).join('<br>') || '<small>Məhsul siyahısı yoxdur</small>'}</div></div>`).join('') || '<div class="empty">Hazırlanacaq sifariş yoxdur</div>'}
+    <div class="sec-title"><h2>Bitməkdə olanlar</h2></div><div class="list">${worst.map(p => `<div class="li"><span class="grow"><b>${esc(p.name)}</b><small>${esc(p.code)}</small></span><b style="color:${p.stock <= 0 ? '#d0342c' : '#d98a00'}">${p.stock <= 0 ? 'Qurtarıb' : p.stock + ' ədəd'}</b></div>`).join('') || '<div class="li">Hamısı kifayət qədərdir</div>'}</div>`;
+}
+
 /* ---------- Parametrlər ---------- */
 async function vSettings() {
-  const { data } = await sb.from('sm_settings').select('*'); const m = {}; (data || []).forEach(r => m[r.key] = r.value);
-  const F = [['bonus_percent', 'Bonus faizi (%)', 'number'], ['sencoin_rate', '1 Sencoin neçə ₼', 'number'], ['whatsapp', 'WhatsApp nömrəsi (994 ilə, boşluqsuz)', 'text'], ['instagram', 'Instagram linki', 'text'], ['tiktok', 'TikTok linki', 'text'], ['email', 'E-poçt', 'text'], ['about', 'Haqqımızda mətni', 'area']];
-  $('#pane').innerHTML = `<form class="form" id="setf">${F.map(([k, t, ty]) => `<div class="field"><label>${t}</label>${ty === 'area' ? `<textarea name="${k}" rows="6">${esc(m[k] || '')}</textarea>` : `<input name="${k}" ${ty === 'number' ? 'type="number" step="0.01" min="0"' : ''} value="${esc(m[k] || '')}">`}</div>`).join('')}
-    <div class="hint">Bonus faizi və Sencoin dəyəri yalnız bundan sonrakı sifarişlərə təsir edir.</div><div id="setmsg"></div><button class="btn btn-g btn-lg">Yadda saxla</button></form>`;
+  const { data } = await sb.from('sm_settings').select('*'); const m = Object.assign({}, S); (data || []).forEach(r => m[r.key] = r.value);
+  const inp = (k, t, ty = 'text', ph = '', hint = '') => `<div class="field"><label>${t}</label><input name="${k}" id="s_${k}" ${ty === 'number' ? 'type="number" step="0.01" min="0" inputmode="decimal"' : ty === 'tel' ? 'type="tel" inputmode="numeric"' : ''} placeholder="${ph}" value="${esc(m[k] || '')}">${hint ? `<small class="note">${hint}</small>` : ''}</div>`;
+  $('#pane').innerHTML = `<form class="form" id="setf" style="padding-bottom:90px">
+    <div class="sec-title" style="padding:0"><h2>Bonus sistemi</h2></div>
+    <div class="two">${inp('bonus_percent', 'Bonus faizi (%)', 'number')}${inp('sencoin_rate', '1 Sencoin neçə ₼', 'number')}</div>
+    <div class="hint" id="s_ex"></div><div class="hint">Bonus faizi və Sencoin dəyəri yalnız bundan sonrakı sifarişlərə təsir edir. Köhnə balanslar dəyişmir.</div>
+    <div class="sec-title" style="padding:12px 0 0"><h2>Əlaqə</h2></div>
+    ${inp('whatsapp', 'WhatsApp nömrəsi (sifarişlər bura gəlir)', 'tel', '994XXXXXXXXX', 'Formatı: 994 ilə başlayıb boşluqsuz, məs. 994777171237')}
+    ${inp('email', 'E-poçt', 'text', 'ad@gmail.com')}
+    <div class="sec-title" style="padding:12px 0 0"><h2>Sosial şəbəkələr</h2></div>
+    ${inp('instagram', 'Instagram linki', 'text', 'https://www.instagram.com/senmark.az', 'İzləmə hissəsi (? işarəsindən sonrakı) avtomatik silinir')}
+    ${inp('tiktok', 'TikTok linki', 'text', 'https://www.tiktok.com/@senmark.az')}
+    <div class="sec-title" style="padding:12px 0 0"><h2>Satıcı ödənişləri</h2></div>
+    ${inp('payout_whatsapp', 'Pul çıxarma sorğuları hansı WhatsApp nömrəsinə getsin', 'tel', '994509916655', 'Satıcı «Sorğu göndər» basanda hazır mesaj bu nömrəyə açılır')}
+    <div class="sec-title" style="padding:12px 0 0"><h2>Haqqımızda</h2></div>
+    <div class="field"><label>Haqqımızda mətni</label><textarea name="about" rows="7">${esc(m.about || '')}</textarea></div>
+    <div id="setmsg"></div>
+    <div style="position:sticky;bottom:0;background:linear-gradient(transparent,#f4f7f5 30%);padding:16px 0 8px"><button class="btn btn-g btn-lg" style="width:100%">Hamısını yadda saxla</button></div></form>`;
+  const ex = () => { const p = parseFloat($('#s_bonus_percent').value) || 0, r = parseFloat($('#s_sencoin_rate').value) || 0;
+    $('#s_ex').innerHTML = r > 0 ? `Nümunə: müştəri <b>100 ₼</b> alış edəndə <b>${(100 * p / 100 / r).toFixed(2)} Sencoin</b> qazanır (≈ ${(100 * p / 100).toFixed(2)} ₼ dəyərində).` : ''; };
+  $('#s_bonus_percent').oninput = ex; $('#s_sencoin_rate').oninput = ex; ex();
   $('#setf').onsubmit = async e => {
-    e.preventDefault(); const f = new FormData(e.target);
-    const rows = F.map(([k]) => ({ key: k, value: String(f.get(k)).trim() }));
-    const { error } = await sb.from('sm_settings').upsert(rows);
+    e.preventDefault(); const f = new FormData(e.target), v = k => String(f.get(k) || '').trim(), errs = [];
+    const wa = k => { const d = v(k).replace(/\D/g, ''); if (d && !/^994\d{9}$/.test(d)) errs.push(k === 'whatsapp' ? 'WhatsApp nömrəsi 994 ilə başlamalı və 12 rəqəm olmalıdır' : 'Ödəniş WhatsApp nömrəsi 994 ilə başlamalı və 12 rəqəm olmalıdır'); return d; };
+    const link = k => { let u = v(k); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u.replace(/^\/+/, ''); return u.split('?')[0].replace(/\/+$/, ''); };
+    if (v('email') && !/^\S+@\S+\.\S+$/.test(v('email'))) errs.push('E-poçt düzgün deyil');
+    if (!(parseFloat(v('sencoin_rate')) > 0)) errs.push('1 Sencoin dəyəri 0-dan böyük olmalıdır');
+    if (errs.length) { $('#setmsg').innerHTML = errs.map(x => `<div class="err">${esc(x)}</div>`).join(''); return; }
+    const vals = { bonus_percent: v('bonus_percent'), sencoin_rate: v('sencoin_rate'), whatsapp: wa('whatsapp'), email: v('email'), instagram: link('instagram'), tiktok: link('tiktok'), payout_whatsapp: wa('payout_whatsapp'), about: v('about') };
+    if (errs.length) { $('#setmsg').innerHTML = errs.map(x => `<div class="err">${esc(x)}</div>`).join(''); return; }
+    const { error } = await sb.from('sm_settings').upsert(Object.entries(vals).map(([key, value]) => ({ key, value })));
     $('#setmsg').innerHTML = error ? `<div class="err">${esc(error.message)}</div>` : '<div class="okmsg">Yadda saxlandı</div>';
-    if (!error) await loadSettings();
+    if (!error) { await loadSettings(); $('#s_instagram').value = vals.instagram; $('#s_tiktok').value = vals.tiktok; }
   };
 }
 
 /* ---------- Satıcı: balans, pul çıxarma ---------- */
-const PAY_WA = '994509916655';
+const payWA = () => String(S.payout_whatsapp || '994509916655').replace(/\D/g, '');
 const TXK = { sale: 'Satış faizi', referral: 'Komanda faizi', reverse: 'Geri qaytarma', payout: 'Ödəniş', adjust: 'Düzəliş' };
 const POST = { pending: 'Gözləyir', paid: 'Köçürüldü', rejected: 'Rədd edildi' };
 async function vWallet() {
@@ -488,7 +657,7 @@ document.addEventListener('submit', async e => {
   const nm = me ? ([me.first_name, me.last_name].join(' ').trim() || me.phone) : '';
   const text = `Salam! Mən satıcı ${nm}${me ? ' (' + showPhone(me.phone) + ')' : ''}. Balansımdan ${amt.toFixed(2)} ₼ çıxarmaq istəyirəm.\nKart/hesab: ${card}\nSorğu №${data.id}`;
   modal(`<h2>Sorğu göndərildi</h2><p class="note">Sorğunuz qeydə alındı. İndi mesajı adminə göndərin:</p><pre style="white-space:pre-wrap;font:inherit;background:#f3f6f4;padding:10px;border-radius:10px">${esc(text)}</pre>
-    <a class="btn btn-g btn-lg" target="_blank" href="https://wa.me/${PAY_WA}?text=${encodeURIComponent(text)}">WhatsApp-da göndər</a><button class="btn btn-grey btn-lg" data-a="close" style="margin-top:8px">Bağla</button>`);
+    <a class="btn btn-g btn-lg" target="_blank" href="https://wa.me/${payWA()}?text=${encodeURIComponent(text)}">WhatsApp-da göndər</a><button class="btn btn-grey btn-lg" data-a="close" style="margin-top:8px">Bağla</button>`);
   vWallet();
 });
 
@@ -514,21 +683,39 @@ document.addEventListener('submit', async e => {
 
 /* ---------- Admin: satıcılar ---------- */
 async function vSellers() {
-  const [{ data: profs }, { data: srows }, { data: pend }] = await Promise.all([
+  const [{ data: profs }, { data: srows }, { data: pays }, { data: ords }] = await Promise.all([
     sb.from('sm_profiles').select('id,first_name,last_name,phone,role').order('first_name'),
-    sb.from('sm_seller').select('*'), sb.from('sm_payouts').select('*').eq('status', 'pending').order('created_at')]);
+    sb.from('sm_seller').select('*'), sb.from('sm_payouts').select('*').order('created_at', { ascending: false }).limit(300),
+    sb.from('sm_orders').select('seller_id,total,completed_at').eq('status', 'completed').not('seller_id', 'is', null).limit(2000)]);
   const P = {}; (profs || []).forEach(p => P[p.id] = p); const S = {}; (srows || []).forEach(x => S[x.profile_id] = x);
   const nm = p => p ? ([p.first_name, p.last_name].join(' ').trim() || p.phone) : '—';
-  window.SLP = P; window.SLS = S;
+  window.SLP = P; window.SLS = S; window.SLPAY = pays || [];
+  const pend = (pays || []).filter(x => x.status === 'pending');
+  const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+  const tot = {}, mon = {}, paid = {}, team = {};
+  (ords || []).forEach(o => { tot[o.seller_id] = (tot[o.seller_id] || 0) + Number(o.total); if (new Date(o.completed_at) >= m0) mon[o.seller_id] = (mon[o.seller_id] || 0) + Number(o.total); });
+  (pays || []).filter(x => x.status === 'paid').forEach(x => paid[x.profile_id] = (paid[x.profile_id] || 0) + Number(x.amount));
+  (srows || []).forEach(x => { if (x.referrer_id) team[x.referrer_id] = (team[x.referrer_id] || 0) + 1; });
   const sellers = (profs || []).filter(p => p.role === 'seller');
-  const pendHtml = (pend || []).map(x => `<div class="ac"><div class="h"><div class="grow"><b>${esc(nm(P[x.profile_id]))}</b><small>${fmtDate(x.created_at)} · sorğu №${x.id}</small><small>Kart/hesab: <b>${esc(x.card)}</b></small></div><b style="color:var(--gd)">${fmt(x.amount)}</b></div>
-    <div class="acts"><button class="btn btn-g" data-a="payok" data-id="${x.id}" data-amt="${x.amount}">Köçürdüm</button><button class="btn btn-red" data-a="payno" data-id="${x.id}">Rədd</button></div></div>`).join('');
-  $('#pane').innerHTML = `<div class="sec-title"><h2>Ödəniş sorğuları</h2></div>${pendHtml || '<div class="empty">Gözləyən sorğu yoxdur</div>'}
-    <div class="sec-title"><h2>Satıcılar</h2></div><div class="hint" style="margin:0 12px 10px">Satıcı yaratmaq üçün Müştərilər bölməsində həmin şəxsə "Rol" düyməsi ilə Satıcı rolu verin, sonra burada faizini təyin edin.</div>`
+  const pendHtml = pend.slice().reverse().map(x => `<div class="ac"><div class="h"><div class="grow"><b>${esc(nm(P[x.profile_id]))}</b><small>${fmtDate(x.created_at)} · sorğu №${x.id}</small><small>Kart/hesab: <b>${esc(x.card)}</b></small></div><b style="color:var(--gd)">${fmt(x.amount)}</b></div>
+    <div class="acts g2"><button class="btn btn-g" data-a="payok" data-id="${x.id}" data-amt="${x.amount}">Köçürdüm</button><button class="btn btn-red" data-a="payno" data-id="${x.id}">Rədd</button></div></div>`).join('');
+  $('#pane').innerHTML = `<div class="sec-title"><h2>Ödəniş sorğuları</h2></div>${pendHtml || '<div class="empty" style="padding:18px">Gözləyən sorğu yoxdur</div>'}
+    <div class="sec-title"><h2>Satıcılar</h2></div>`
     + (sellers.map(p => { const x = S[p.id] || { pct: 0, ref_pct: 1, balance: 0 };
-      return `<div class="ac"><div class="h"><div class="grow"><b>${esc(nm(p))}</b><small>${showPhone(p.phone)}</small><small>Öz faizi: <b>${x.pct}%</b> · referal faizi: <b>${x.ref_pct}%</b>${x.referrer_id ? ' · yuxarı: ' + esc(nm(P[x.referrer_id])) : ''}</small>${x.card ? `<small>Kart: ${esc(x.card)}</small>` : ''}</div><b style="color:var(--gd)">${fmt(x.balance)}</b></div>
-      <div class="acts"><button class="btn btn-o" data-a="selr" data-id="${p.id}">Faizi dəyiş</button></div></div>`; }).join('') || '<div class="empty">Satıcı yoxdur</div>');
+      return `<div class="ac"><div class="h"><div class="grow"><b>${esc(nm(p))}</b><small>${showPhone(p.phone)}</small></div><div style="text-align:right"><small style="display:block">Balans</small><b style="color:var(--gd);font-size:18px">${fmt(x.balance)}</b></div></div>
+      <div class="kv"><div><small>Bu ay satış</small><b>${fmt(mon[p.id] || 0)}</b></div><div><small>Ümumi satış</small><b>${fmt(tot[p.id] || 0)}</b></div><div><small>Ödənilib</small><b>${fmt(paid[p.id] || 0)}</b></div><div><small>Komanda</small><b>${team[p.id] || 0} nəfər</b></div></div>
+      <small>Öz faizi: <b>${x.pct}%</b> · komanda faizi: <b>${x.ref_pct}%</b>${x.referrer_id ? ' · komandasında olduğu satıcı: <b>' + esc(nm(P[x.referrer_id])) + '</b>' : ''}</small>
+      <div class="acts g2"><button class="btn btn-o" data-a="selr" data-id="${p.id}">Faizi dəyiş</button><button class="btn btn-grey" data-a="shist" data-id="${p.id}">Tarixçə</button></div></div>`; }).join('')
+      || '<div class="hint" style="margin:0 12px">Hələ satıcı yoxdur. Müştərilər bölməsində şəxsə "Rol" düyməsi ilə Satıcı rolu verin, sonra burada faizini təyin edin.</div>');
 }
+ACT.shist = async el => {
+  const id = el.dataset.id;
+  const { data: tx } = await sb.from('sm_seller_tx').select('*').eq('profile_id', id).order('created_at', { ascending: false }).limit(50);
+  const po = SLPAY.filter(x => x.profile_id === id);
+  modal(`<h2>${esc([SLP[id].first_name, SLP[id].last_name].join(' '))}</h2><div class="list" style="margin:0 0 10px">${(tx || []).map(x => `<div class="li"><span class="grow"><b>${TXK[x.kind] || x.kind}</b><small>${esc(x.note || '')} · ${fmtDate(x.created_at)}</small></span><b class="${x.amount >= 0 ? 'plus' : 'minus'}">${x.amount >= 0 ? '+' : ''}${fmt(x.amount)}</b></div>`).join('') || '<div class="li">Əməliyyat yoxdur</div>'}</div>
+    ${po.length ? `<h3 style="margin:8px 0">Çıxarma sorğuları</h3><div class="list" style="margin:0 0 10px">${po.map(x => `<div class="li"><span class="grow"><b>№${x.id} · ${fmt(x.amount)}</b><small>${fmtDate(x.created_at)}</small></span><span class="chip ${x.status === 'paid' ? 'available' : x.status === 'rejected' ? 'sold_out' : 'order_only'}">${POST[x.status]}</span></div>`).join('')}</div>` : ''}
+    <button class="btn btn-grey btn-lg" data-a="close">Bağla</button>`);
+};
 ACT.selr = el => {
   const id = el.dataset.id, x = SLS[id] || { pct: 0, ref_pct: 1, referrer_id: null };
   const others = Object.values(SLP).filter(p => p.role === 'seller' && p.id !== id);
